@@ -39,6 +39,7 @@
     "motion": "^12.23.24",
     "openai": "^6.37.0",
     "pdfjs-dist": "^6.5.438",
+    "radix-ui": "1.8.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-markdown": "^10.1.0",
