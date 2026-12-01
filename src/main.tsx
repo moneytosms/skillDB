@@ -6,7 +6,7 @@ import {cleanupLegacy, migrateV1} from './lib/migrateV1';
 import {useStore} from './store/useStore';
 
 const root = createRoot(document.getElementById('root')!);
-root.render(<div className="p-8 text-sm text-gray-500">Loading…</div>);
+root.render(<div className="p-8 text-sm text-muted-foreground">Loading…</div>);
 
 const boot = async () => {
   try {

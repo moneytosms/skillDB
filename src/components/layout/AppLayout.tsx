@@ -39,14 +39,14 @@ export function AppLayout({ children }: AppLayoutProps) {
   ];
 
   return (
-    <div className="flex h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] font-sans text-[#141414] dark:text-[#EDEDED] transition-colors duration-200 overflow-hidden">
-      
+    <div className="flex h-screen bg-background font-sans text-foreground transition-colors duration-200 overflow-hidden">
+
       {/* Mobile Top Bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-16 border-b border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#141414] z-50 flex items-center justify-between px-4">
-        <h1 className="text-xl font-bold tracking-tight font-mono text-blue-600 dark:text-blue-400">skillDB</h1>
-        <button 
+      <div className="md:hidden fixed top-0 left-0 right-0 h-16 border-b border-border bg-card z-50 flex items-center justify-between px-4">
+        <h1 className="text-xl font-bold tracking-tight font-mono text-primary">skillDB</h1>
+        <button
           onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-          className="p-2 -mr-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md"
+          className="p-2 -mr-2 text-muted-foreground hover:bg-muted rounded-md"
         >
           {isMobileSidebarOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
@@ -54,40 +54,40 @@ export function AppLayout({ children }: AppLayoutProps) {
 
       {/* Mobile Sidebar Overlay */}
       {isMobileSidebarOpen && (
-        <div 
-          className="md:hidden fixed inset-0 bg-black/50 z-40"
+        <div
+          className="md:hidden fixed inset-0 bg-foreground/50 z-40"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside className={cn(
-        "fixed md:relative inset-y-0 left-0 z-40 border-r border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#141414] flex flex-col no-print transition-all duration-300 ease-in-out transform",
+        "fixed md:relative inset-y-0 left-0 z-40 border-r border-border bg-card flex flex-col no-print transition-all duration-300 ease-in-out transform",
         isMobileSidebarOpen ? "translate-x-0 w-64" : "-translate-x-full md:translate-x-0",
         isDesktopCollapsed ? "md:w-20" : "md:w-64"
       )}>
         <div className={cn(
-          "p-6 border-b border-[#E5E5E5] dark:border-[#262626] hidden md:flex items-center",
+          "p-6 border-b border-border hidden md:flex items-center",
           isDesktopCollapsed ? "justify-center px-4" : "justify-between"
         )}>
           {!isDesktopCollapsed && (
-            <h1 className="text-xl font-bold tracking-tight font-mono text-blue-600 dark:text-blue-400 truncate">skillDB</h1>
+            <h1 className="text-xl font-bold tracking-tight font-mono text-primary truncate">skillDB</h1>
           )}
           {isDesktopCollapsed && (
-            <div className="w-8 h-8 bg-blue-600 dark:bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold font-mono text-sm">sD</div>
+            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-primary-foreground font-bold font-mono text-sm">sD</div>
           )}
         </div>
-        
+
         {/* Toggle Collapse Button for Desktop */}
-        <button 
+        <button
           onClick={() => setIsDesktopCollapsed(!isDesktopCollapsed)}
-          className="hidden md:flex absolute -right-3.5 top-20 bg-white dark:bg-[#262626] border border-[#E5E5E5] dark:border-[#404040] w-7 h-7 rounded-full items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-white shadow-sm z-50 transition-colors"
+          className="hidden md:flex absolute -right-3.5 top-20 bg-card border border-border w-7 h-7 rounded-full items-center justify-center text-muted-foreground hover:text-foreground shadow-sm z-50 transition-colors"
         >
           {isDesktopCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>
 
         {/* Mobile Spacer */}
-        <div className="h-16 border-b border-[#E5E5E5] dark:border-[#262626] md:hidden" />
+        <div className="h-16 border-b border-border md:hidden" />
 
         <nav className="flex-1 p-3 md:p-3 space-y-1.5 overflow-y-auto">
           {navItems.map((item) => (
@@ -99,8 +99,8 @@ export function AppLayout({ children }: AppLayoutProps) {
                 cn(
                   "flex items-center px-3 py-2.5 rounded-md text-sm font-medium transition-colors cursor-pointer group",
                   isActive
-                    ? "bg-[#141414] dark:bg-white text-white dark:text-black shadow-sm"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#262626] hover:text-gray-900 dark:hover:text-white",
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                   isDesktopCollapsed ? "md:justify-center" : "md:justify-start"
                 )
               }
@@ -117,7 +117,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           ))}
         </nav>
         <div className={cn(
-          "p-4 border-t border-[#E5E5E5] dark:border-[#262626] text-xs text-gray-400 dark:text-gray-500 font-mono transition-all duration-300",
+          "p-4 border-t border-border text-xs text-muted-foreground font-mono transition-all duration-300",
           isDesktopCollapsed ? "text-center px-2" : ""
         )}>
           {isDesktopCollapsed ? "v1.1" : "v1.1.0 (Local Vault)"}

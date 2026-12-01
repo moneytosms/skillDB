@@ -36,29 +36,29 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="bg-white dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-gray-800 rounded-xl p-6 shadow-lg max-w-md w-full"
+        className="bg-card border border-border rounded-xl p-6 shadow-lg max-w-md w-full"
       >
-        <h2 id="confirm-dialog-title" className="text-lg font-semibold mb-2 dark:text-gray-100">
+        <h2 id="confirm-dialog-title" className="text-lg font-semibold mb-2">
           {title}
         </h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{message}</p>
+        <p className="text-sm text-muted-foreground mb-6">{message}</p>
         <div className="flex justify-end gap-3">
           <button
             ref={cancelRef}
             onClick={onCancel}
-            className="px-4 py-2 rounded-md text-sm font-medium bg-gray-100 dark:bg-gray-800 text-black dark:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+            className="px-4 py-2 rounded-md text-sm font-medium bg-muted text-foreground hover:bg-accent transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
-            className={`px-4 py-2 rounded-md text-sm font-medium text-white transition-colors ${
-              destructive ? 'bg-red-600 hover:bg-red-700' : 'bg-black dark:bg-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200'
+            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+              destructive ? 'bg-destructive text-white hover:bg-destructive/90' : 'bg-primary text-primary-foreground hover:bg-primary/90'
             }`}
           >
             {confirmLabel}
