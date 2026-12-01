@@ -1,8 +1,8 @@
 import { generateText, Output, NoObjectGeneratedError, TypeValidationError, JSONParseError } from 'ai';
 import type { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
-import { useStore } from '../../store/useStore';
-import { getModel, type ProviderName } from './providers';
+import { PROVIDER_MODELS, useStore } from '../../store/useStore';
+import { getModel, providerDef, type ProviderName } from './providers';
 import { executeWithRotation } from './rotation';
 import { recordUsage } from './usage';
 import { extractedProfileSchema, tailoredResumeSchema, tailoredResumeToJSON } from './schemas';
@@ -15,8 +15,12 @@ export type ChatMessage = {
 const getActiveProvider = () => {
   const { apiKeys, preferences } = useStore.getState();
   const provider: ProviderName = preferences.aiProvider || 'gemini';
-  const model = preferences.aiModel || (provider === 'gemini' ? 'gemini-3.1-pro-preview' : 'llama-3.3-70b-versatile');
-  return { provider, model, keys: apiKeys[provider] };
+  const model = preferences.aiModel || PROVIDER_MODELS[provider]?.[0];
+  if (!model) throw new Error('Set a model ID in Settings > Models.');
+  const def = providerDef(provider);
+  const baseURL = preferences.baseURLs?.[provider] || def.baseURL;
+  if (!baseURL) throw new Error(`Set the ${def.name} base URL in Settings > Providers & Keys.`);
+  return { provider, model, keys: apiKeys[provider], baseURL, keyOptional: !!def.keyOptional };
 };
 
 const isValidationFailure = (err: unknown) =>
@@ -29,12 +33,12 @@ async function generateStructured<SCHEMA extends z.ZodType>(opts: {
   temperature: number;
   signal?: AbortSignal;
 }): Promise<z.infer<SCHEMA>> {
-  const { provider, model, keys } = getActiveProvider();
+  const { provider, model, keys, baseURL, keyOptional } = getActiveProvider();
 
   return executeWithRotation(provider, keys, async (apiKey) => {
     const run = async (prompt: string) => {
       const result = await generateText({
-        model: getModel(provider, model, apiKey),
+        model: getModel(provider, model, apiKey, baseURL),
         instructions: opts.system,
         prompt,
         output: Output.object({ schema: opts.schema }),
@@ -57,7 +61,7 @@ async function generateStructured<SCHEMA extends z.ZodType>(opts: {
         `${opts.prompt}\n\nYour previous response did not match the required JSON schema. Validation error:\n${reason}\nReturn only valid JSON that matches the schema exactly.`,
       );
     }
-  });
+  }, keyOptional);
 }
 
 export async function extractProfileFromText(textContext: string, existingProfile?: any, signal?: AbortSignal) {
@@ -355,7 +359,7 @@ export async function generateJSONResume(
 }
 
 export async function chatWithCoach(messages: ChatMessage[], profileContext: string, signal?: AbortSignal): Promise<string> {
-  const { provider, model, keys } = getActiveProvider();
+  const { provider, model, keys, baseURL, keyOptional } = getActiveProvider();
 
   const systemInstruction = `You are an expert career coach, recruiter, and interview prep assistant.
 You are helping the user prepare for job interviews based on their resume/profile context.
@@ -373,7 +377,7 @@ ${profileContext}
 
   return executeWithRotation(provider, keys, async (apiKey) => {
     const result = await generateText({
-      model: getModel(provider, model, apiKey),
+      model: getModel(provider, model, apiKey, baseURL),
       instructions: systemInstruction,
       messages: chatMessages,
       temperature: 0.7,
@@ -382,5 +386,5 @@ ${profileContext}
     });
     recordUsage(provider, model, result.totalUsage);
     return result.text;
-  });
+  }, keyOptional);
 }

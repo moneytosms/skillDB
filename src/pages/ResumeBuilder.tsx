@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { generateJSONResume, useAI, aiErrorMessage } from '../lib/ai';
+import { providerDef } from '../lib/ai/providers';
 import { Download, Sparkles, Loader2, ArrowLeft, LayoutTemplate, Type, History, Edit2, Save, X, Clock, FileText, Code2, ChevronDown, Check, Info, Square } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ResumeTemplate, TemplateVariant, FontStyle } from '../components/ResumeTemplate';
@@ -47,21 +48,9 @@ export default function ResumeBuilder() {
       return false;
     };
 
-    // Check if API key is present
-    if (preferences.aiProvider === 'gemini' && !hasKeys(apiKeys.gemini)) {
-      setError('No Gemini API key found. Please add it in Settings.');
-      return;
-    }
-    if (preferences.aiProvider === 'groq' && !hasKeys(apiKeys.groq)) {
-      setError('No Groq API key found. Please add it in Settings.');
-      return;
-    }
-    if (preferences.aiProvider === 'openai' && !hasKeys(apiKeys.openai)) {
-      setError('No OpenAI API key found. Please add it in Settings.');
-      return;
-    }
-    if (preferences.aiProvider === 'anthropic' && !hasKeys(apiKeys.anthropic)) {
-      setError('No Anthropic API key found. Please add it in Settings.');
+    const def = providerDef(preferences.aiProvider);
+    if (!def.keyOptional && !hasKeys(apiKeys[preferences.aiProvider])) {
+      setError(`No ${def.name} API key found. Please add it in Settings.`);
       return;
     }
 

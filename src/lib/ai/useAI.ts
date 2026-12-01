@@ -41,6 +41,8 @@ export function aiErrorMessage(err: unknown): string {
       return 'Out of credits on every key.';
     case 'auth':
       return 'The provider rejected your key. Check Settings > Providers & Keys.';
+    case 'cors_blocked':
+      return 'The endpoint blocked this site (CORS) or is not running. See its setup steps in Settings > Providers & Keys.';
     case 'network':
       return 'Network error. Check your connection.';
     default:

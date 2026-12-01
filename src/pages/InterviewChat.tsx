@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useStore, PROVIDER_MODELS, AppPreferences } from '../store/useStore';
 import { ChatMessage, chatWithCoach, useAI, aiErrorMessage } from '../lib/ai';
+import { PROVIDER_IDS, PROVIDERS } from '../lib/ai/providers';
 import { Send, Bot, User, Loader2, Sparkles, Square } from 'lucide-react';
 import { cn } from '../lib/utils';
 import Markdown from 'react-markdown';
@@ -19,7 +20,7 @@ export default function InterviewChat() {
 
   const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newProvider = e.target.value as AppPreferences['aiProvider'];
-    const defaultModelForProvider = PROVIDER_MODELS[newProvider][0];
+    const defaultModelForProvider = PROVIDER_MODELS[newProvider][0] ?? '';
     updatePreferences({ aiProvider: newProvider, aiModel: defaultModelForProvider });
   };
 
@@ -71,20 +72,21 @@ export default function InterviewChat() {
             onChange={handleProviderChange}
             className="bg-background border border-input text-foreground text-xs rounded-lg focus-visible:ring-ring focus-visible:border-ring block p-2"
           >
-            <option value="gemini">Google Gemini</option>
-            <option value="openai">OpenAI</option>
-            <option value="anthropic">Anthropic</option>
-            <option value="groq">Groq (Llama)</option>
-          </select>
-          <select 
-            value={preferences.aiModel || PROVIDER_MODELS[preferences.aiProvider]?.[0]}
-            onChange={(e) => updatePreferences({ aiModel: e.target.value })}
-            className="bg-background border border-input text-foreground text-xs rounded-lg focus-visible:ring-ring focus-visible:border-ring block p-2 w-32 truncate"
-          >
-            {PROVIDER_MODELS[preferences.aiProvider]?.map(model => (
-              <option key={model} value={model}>{model}</option>
+            {PROVIDER_IDS.map((id) => (
+              <option key={id} value={id}>{PROVIDERS[id].name}</option>
             ))}
           </select>
+          <input
+            aria-label="Model"
+            list="coach-models"
+            value={preferences.aiModel}
+            onChange={(e) => updatePreferences({ aiModel: e.target.value })}
+            placeholder="Model ID"
+            className="bg-background border border-input text-foreground text-xs rounded-lg focus-visible:ring-ring focus-visible:border-ring block p-2 w-40"
+          />
+          <datalist id="coach-models">
+            {PROVIDER_MODELS[preferences.aiProvider]?.map((model) => <option key={model} value={model} />)}
+          </datalist>
         </div>
       </div>
 

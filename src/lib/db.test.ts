@@ -18,8 +18,6 @@ describe('api key mapping', () => {
         { id: 'a', name: 'A', key: 'ka' },
         { id: 'b', name: 'B', key: 'kb' },
       ],
-      openai: [],
-      anthropic: [],
       groq: [{ id: 'c', name: 'C', key: 'kc' }],
     };
     const rows = apiKeysToRows(keys);
@@ -28,7 +26,7 @@ describe('api key mapping', () => {
       ['gemini', 1],
       ['groq', 0],
     ]);
-    expect(rowsToApiKeys([...rows].reverse())).toEqual(keys);
+    expect(rowsToApiKeys([...rows].reverse())).toMatchObject({ ...keys, openai: [], ollama: [] });
   });
 });
 

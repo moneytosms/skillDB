@@ -1,4 +1,4 @@
-export type AIErrorKind = 'rate_limit' | 'quota' | 'auth' | 'network' | 'aborted' | 'unknown';
+export type AIErrorKind = 'rate_limit' | 'quota' | 'auth' | 'network' | 'cors_blocked' | 'aborted' | 'unknown';
 
 const getStatus = (err: any): number | undefined => {
   const status = err?.statusCode ?? err?.status ?? err?.response?.status;
@@ -13,6 +13,7 @@ export function classifyError(err: unknown): AIErrorKind {
   if (e.lastError && e !== e.lastError) return classifyError(e.lastError);
 
   if (e.name === 'AbortError') return 'aborted';
+  if (e.name === 'CorsBlockedError') return 'cors_blocked';
 
   const status = getStatus(e);
   const msg = String(e.message ?? '').toLowerCase();

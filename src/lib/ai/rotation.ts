@@ -17,8 +17,10 @@ export async function executeWithRotation<T>(
   providerName: string,
   keysInput: ApiKeyList | undefined,
   operation: (key: string) => Promise<T>,
+  keyOptional = false,
 ): Promise<T> {
   const keys = parseKeys(keysInput);
+  if (keys.length === 0 && keyOptional) return operation('');
   if (keys.length === 0) throw new Error(`No ${providerName.toUpperCase()} API key found. Please add it in settings.`);
 
   // Shuffle the keys to balance load

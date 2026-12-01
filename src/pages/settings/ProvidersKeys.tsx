@@ -4,12 +4,15 @@ import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
 import { useStore, type ApiKeyItem } from '../../store/useStore';
 import { SectionHeader } from './SectionHeader';
+import { NimCard, ProviderSetup } from './ProviderSetup';
+import { PROVIDER_IDS, PROVIDERS, providerDef, type ProviderId } from '../../lib/ai/providers';
 
 // shortcut: interim key editor moved from old Settings page, replaced by provider cards in #15
 const migrateToStructured = (apiKeysParam: any) => {
-  const defaultKeys: any = { gemini: [], openai: [], anthropic: [], groq: [] };
-  for (const key of ['gemini', 'openai', 'anthropic', 'groq']) {
+  const defaultKeys: any = {};
+  for (const key of PROVIDER_IDS) {
       const val = apiKeysParam[key];
+      defaultKeys[key] = [];
       if (typeof val === 'string') {
         defaultKeys[key] = val.split(',').map(k => k.trim()).filter(k => k.length > 0).map(k => ({ id: uuidv4(), name: 'Legacy Key', key: k }));
       } else if (Array.isArray(val)) {
@@ -64,12 +67,7 @@ export default function ProvidersKeys() {
       <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex flex-col md:flex-row gap-6">
         {/* Sidebar for selecting providers */}
         <div className="md:w-48 flex-shrink-0 flex flex-col gap-2">
-           {[
-             { id: 'gemini', label: 'Google Gemini' },
-             { id: 'openai', label: 'OpenAI' },
-             { id: 'anthropic', label: 'Anthropic' },
-             { id: 'groq', label: 'Groq (Llama)' }
-           ].map(provider => (
+           {[...PROVIDER_IDS.map(id => ({ id: id as string, label: PROVIDERS[id].name })), { id: 'nvidia', label: 'NVIDIA NIM' }].map(provider => (
               <button
                 key={provider.id}
                 onClick={() => setActiveProvider(provider.id)}
@@ -80,9 +78,14 @@ export default function ProvidersKeys() {
            ))}
         </div>
 
+        {activeProvider === 'nvidia' ? <div className="flex-1"><NimCard /></div> : (
         <div className="flex-1 flex flex-col">
+          <ProviderSetup id={activeProvider as ProviderId} />
           <div className="flex justify-between items-center mb-4">
-             <h3 className="text-lg font-medium capitalize">{activeProvider} Keys</h3>
+             <h3 className="text-lg font-medium">
+               {PROVIDERS[activeProvider as ProviderId].name} keys
+               {providerDef(activeProvider as ProviderId).keyOptional && <span className="text-sm text-muted-foreground font-normal"> (optional)</span>}
+             </h3>
              <button
                onClick={addKey}
                className="flex items-center gap-1.5 text-sm font-medium bg-muted hover:bg-accent text-foreground px-3 py-1.5 rounded-md transition-colors"
@@ -94,7 +97,7 @@ export default function ProvidersKeys() {
           <div className="space-y-3 mb-6 flex-1 max-h-[300px] overflow-y-auto pr-2">
             {keysState[activeProvider]?.length === 0 ? (
                <div className="text-center py-8 border-2 border-dashed border-border rounded-xl">
-                 <p className="text-muted-foreground text-sm">No keys added for {activeProvider} yet.</p>
+                 <p className="text-muted-foreground text-sm">No keys added for {PROVIDERS[activeProvider as ProviderId].name} yet.</p>
                </div>
             ) : (
               keysState[activeProvider]?.map((k) => (
@@ -147,6 +150,7 @@ export default function ProvidersKeys() {
             </button>
           </div>
         </div>
+        )}
       </div>
     </>
   );

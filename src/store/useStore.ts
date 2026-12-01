@@ -10,12 +10,23 @@ import {
   saveResumes,
 } from '../lib/db';
 import type { Theme } from '../lib/theme';
+import { PROVIDER_IDS, type ProviderId } from '../lib/ai/providers';
 
-export const PROVIDER_MODELS = {
+// shortcut: hand-kept suggestions, replaced by the live catalog in #16
+export const PROVIDER_MODELS: Record<ProviderId, string[]> = {
   gemini: ['gemini-3.1-pro-preview', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-pro-exp-02-05', 'gemini-2.0-flash', 'gemini-2.0-flash-lite-preview-02-05', 'gemini-1.5-pro', 'gemini-1.5-flash'],
   groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'meta-llama/llama-4-scout-17b-16e-instant', 'groq/compound', 'deepseek-r1-distill-llama-70b', 'deepseek-r1-distill-qwen-32b', 'qwen-2.5-coder-32b', 'mixtral-8x7b-32768', 'gemma2-9b-it'],
   openai: ['gpt-4.5-preview', 'o3-mini', 'o1', 'o1-mini', 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo'],
   anthropic: ['claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229'],
+  openrouter: ['openrouter/auto', 'meta-llama/llama-3.3-70b-instruct:free'],
+  mistral: ['mistral-large-latest', 'mistral-small-latest'],
+  cerebras: ['llama-3.3-70b', 'gpt-oss-120b'],
+  deepseek: ['deepseek-chat', 'deepseek-reasoner'],
+  xai: ['grok-4', 'grok-3-mini'],
+  together: ['meta-llama/Llama-3.3-70B-Instruct-Turbo'],
+  custom: [],
+  ollama: [],
+  lmstudio: [],
 };
 
 export type Experience = {
@@ -92,17 +103,15 @@ export type ApiKeyItem = {
 
 export type ApiKeyList = string | ApiKeyItem[];
 
-export type ApiKeys = {
-  gemini: ApiKeyList;
-  openai: ApiKeyList;
-  anthropic: ApiKeyList;
-  groq: ApiKeyList;
-};
+export type ApiKeys = Record<ProviderId, ApiKeyList>;
+
+export const emptyApiKeys = (): ApiKeys => Object.fromEntries(PROVIDER_IDS.map((id) => [id, ''])) as ApiKeys;
 
 export type AppPreferences = {
   theme: Theme;
-  aiProvider: 'gemini' | 'groq' | 'openai' | 'anthropic';
+  aiProvider: ProviderId;
   aiModel: string;
+  baseURLs?: Partial<Record<ProviderId, string>>;
   displayName: string;
   pageSize: 'A4' | 'Letter';
   dateFormat: 'MMM yyyy' | 'MM/yyyy' | 'yyyy-MM';
@@ -219,12 +228,7 @@ export const useStore = create<State>()(
         skills: [],
         miscellaneous: [],
       },
-      apiKeys: {
-        gemini: '',
-        openai: '',
-        anthropic: '',
-        groq: '',
-      },
+      apiKeys: emptyApiKeys(),
       preferences: DEFAULT_PREFERENCES,
       resumes: [],
       backups: [],
@@ -569,12 +573,7 @@ export const useStore = create<State>()(
             skills: [],
             miscellaneous: [],
           },
-          apiKeys: {
-            gemini: '',
-            openai: '',
-            anthropic: '',
-            groq: '',
-          },
+          apiKeys: emptyApiKeys(),
           preferences: DEFAULT_PREFERENCES,
           resumes: [],
           backups: [],

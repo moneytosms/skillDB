@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { v4 as uuidv4 } from 'uuid';
+import { PROVIDER_IDS, type ProviderId } from './ai/providers';
 import type {
   ApiKeyItem,
   ApiKeyList,
@@ -10,9 +11,7 @@ import type {
   ProfileData,
 } from '../store/useStore';
 
-export type ProviderId = keyof ApiKeys;
-
-export const PROVIDER_IDS: ProviderId[] = ['gemini', 'openai', 'anthropic', 'groq'];
+export { PROVIDER_IDS, type ProviderId };
 
 export type ApiKey = {
   id: string;
@@ -74,7 +73,7 @@ export const apiKeysToRows = (apiKeys: Partial<ApiKeys> | undefined): ApiKey[] =
 };
 
 export const rowsToApiKeys = (rows: ApiKey[]): ApiKeys => {
-  const result: ApiKeys = { gemini: [], openai: [], anthropic: [], groq: [] };
+  const result = Object.fromEntries(PROVIDER_IDS.map((id) => [id, []])) as unknown as ApiKeys;
   const sorted = [...rows].sort((a, b) => a.priority - b.priority);
   for (const row of sorted) {
     const list = result[row.providerId as ProviderId];
