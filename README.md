@@ -46,3 +46,21 @@ Then, in the app:
 4. Prepare for an application by heading to the Resume Builder. Select relevant experience, paste a job description, and generate your tailored resume!
 5. Review the structural HTML preview, pick your preferred design template, and click "Download A4 PDF" to trigger the LaTeX compilation.
 6. Navigate to the **Interview Coach** to practice interview questions based on your background.
+
+## Security headers (CSP)
+
+`vercel.json` sends a strict `Content-Security-Policy` on every route, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. API keys live in the browser, so the policy limits what injected script could do:
+
+- `default-src 'self'`: anything not listed below must come from the app's own origin.
+- `script-src 'self' 'wasm-unsafe-eval'`: only bundled scripts run; no `'unsafe-inline'` or `'unsafe-eval'`. `wasm-unsafe-eval` is needed for WebAssembly (typst, tesseract, transformers.js).
+- `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`: app styles plus the Google Fonts stylesheet; inline styles are used by the UI.
+- `font-src 'self' data: https://fonts.gstatic.com`: Google Fonts files.
+- `img-src 'self' data: blob:`: local images, data URIs and generated blob previews.
+- `worker-src 'self' blob:`: bundled workers and blob workers for parsing.
+- `connect-src 'self' <provider hosts> http://localhost:* http://127.0.0.1:* https:`: AI provider APIs, models.dev, jsDelivr and Hugging Face for wasm and model weights, and local endpoints (Ollama, LM Studio). `https:` is required because custom OpenAI-compatible endpoints can be any HTTPS host (SPEC §21 P3). The policy therefore cannot stop data being sent to an arbitrary HTTPS host; defence relies on no HTML injection and sanitised markdown.
+- `form-action 'self' https://www.overleaf.com`: the Overleaf export form may only POST to Overleaf.
+- `frame-ancestors 'none'`: the app cannot be framed (clickjacking).
+- `object-src 'none'`: no plugins or `<object>`/`<embed>`.
+- `base-uri 'self'`: stops injected `<base>` tags from redirecting relative URLs.
+
+The only allowed inline script is the theme pre-paint script, allowed by sha256 hash (added in #8). Any other inline script will be blocked by the browser.
