@@ -7,6 +7,7 @@ import ResumeBuilder from './pages/ResumeBuilder';
 import History from './pages/History';
 import Settings from './pages/Settings';
 import InterviewChat from './pages/InterviewChat';
+import Onboarding from './pages/Onboarding';
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
       <AppLayout>
         <Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/welcome" element={<Onboarding />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/builder" element={<ResumeBuilder />} />
           <Route path="/chat" element={<InterviewChat />} />

@@ -1,11 +1,26 @@
+import { useEffect } from 'react';
 import { useStore } from '../store/useStore';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { Omnibox } from '../components/omnibox/Omnibox';
+import { getSetting } from '../lib/storageGuard';
 import { User, Briefcase, GraduationCap, Code, PenTool, ExternalLink } from 'lucide-react';
 
 export default function Dashboard() {
   const { profile, resumes, preferences } = useStore();
   const { personalInfo, experience, projects, education, skills } = profile;
   const greetName = preferences.displayName || personalInfo.name;
+  const navigate = useNavigate();
+  const isEmpty = !personalInfo.name && experience.length + projects.length + education.length + skills.length === 0;
+
+  // First run: an empty vault that never finished or skipped setup goes to the guided setup.
+  useEffect(() => {
+    if (!isEmpty) return;
+    let cancelled = false;
+    void getSetting<string | null>('onboardedAt', null).then((done) => {
+      if (!done && !cancelled) navigate('/welcome', { replace: true });
+    });
+    return () => { cancelled = true; };
+  }, [isEmpty, navigate]);
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
@@ -14,11 +29,15 @@ export default function Dashboard() {
         <p className="text-muted-foreground">Here is a snapshot of your local career vault.</p>
       </header>
 
+      <div className="mb-10">
+        <Omnibox />
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
-        <StatCard icon={<Briefcase />} title="Experiences" value={experience.length} to="/profile?tab=experience" />
-        <StatCard icon={<Code />} title="Projects" value={projects.length} to="/profile?tab=projects" />
-        <StatCard icon={<GraduationCap />} title="Education" value={education.length} to="/profile?tab=education" />
-        <StatCard icon={<PenTool />} title="Skill Groups" value={skills.length} to="/profile?tab=skills" />
+        <StatCard icon={<Briefcase />} title="Experiences" value={experience.length} to="/profile?section=experience" />
+        <StatCard icon={<Code />} title="Projects" value={projects.length} to="/profile?section=projects" />
+        <StatCard icon={<GraduationCap />} title="Education" value={education.length} to="/profile?section=education" />
+        <StatCard icon={<PenTool />} title="Skill Groups" value={skills.length} to="/profile?section=skills" />
         <StatCard icon={<User />} title="Profile Completeness" value={calculateCompleteness(profile)} to="/profile" />
         <div className="bg-card border border-border rounded-xl p-6 flex flex-col justify-between shadow-sm">
           <div>

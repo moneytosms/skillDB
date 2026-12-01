@@ -4,7 +4,7 @@ import { generateJSONResume, useAI, aiErrorMessage } from '../lib/ai';
 import { TaskModelSelector } from '../components/ModelSelector';
 import { NeedsModel, useHasModel } from '../components/NeedsModel';
 import { Download, Sparkles, Loader2, ArrowLeft, LayoutTemplate, Type, History, Edit2, Save, X, Clock, FileText, Code2, ChevronDown, Check, Info, Square } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ResumePreview } from '../components/render/ResumePreview';
 import { DesignPanel } from '../components/render/DesignPanel';
 import type { Diagnostic } from '../lib/render/core';
@@ -18,7 +18,8 @@ import { toast } from 'sonner';
 
 export default function ResumeBuilder() {
   const { profile, saveResume, recordPdf, setResumeOptions } = useStore();
-  const [jobDesc, setJobDesc] = useState('');
+  const location = useLocation();
+  const [jobDesc, setJobDesc] = useState<string>(() => (location.state as { jobDescription?: string } | null)?.jobDescription ?? ''); // from the omnibox
   const [customInstructions, setCustomInstructions] = useState('');
   const { run, stop, running: isGenerating } = useAI();
   const hasModel = useHasModel('tailor');

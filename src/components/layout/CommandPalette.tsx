@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Cpu, Download, Keyboard, Monitor, Moon, Sun } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -14,6 +14,8 @@ import { NAV_ITEMS } from '@/src/lib/nav';
 import type { Theme } from '@/src/lib/theme';
 import { useStore } from '@/src/store/useStore';
 import { ModelPickerDialog } from '@/src/components/ModelSelector';
+import { useOmniboxActions } from '@/src/components/omnibox/useOmniboxActions';
+import { DETECTED_LABEL } from '@/src/components/omnibox/Omnibox';
 
 type Props = {
   open: boolean;
@@ -33,6 +35,8 @@ export function CommandPalette({ open, onOpenChange, onExport, onShortcuts }: Pr
   const updatePreferences = useStore((s) => s.updatePreferences);
   const preferences = useStore((s) => s.preferences);
   const [pickModel, setPickModel] = useState(false);
+  const [search, setSearch] = useState('');
+  const { detected, actions } = useOmniboxActions(search, () => onOpenChange(false));
   const run = (fn: () => void) => {
     onOpenChange(false);
     fn();
@@ -41,9 +45,21 @@ export function CommandPalette({ open, onOpenChange, onExport, onShortcuts }: Pr
   return (
     <>
       <CommandDialog open={open} onOpenChange={onOpenChange} showCloseButton={false}>
-        <CommandInput placeholder="Type a command or search" />
+        <CommandInput placeholder="Type a command, or paste a job description, bullet or link" value={search} onValueChange={setSearch} />
         <CommandList>
           <CommandEmpty>No matching command.</CommandEmpty>
+          {actions.length > 0 && (
+            <CommandGroup heading={`Detected: ${DETECTED_LABEL[detected.kind]}`} forceMount>
+              {actions.map((a) => (
+                <CommandItem key={a.id} value={`detected ${a.id}`} forceMount disabled={a.disabled} onSelect={() => void a.run()}>
+                  <span className="flex flex-col">
+                    <span>{a.label}</span>
+                    {a.hint && <span className="text-xs text-muted-foreground">{a.hint}</span>}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
           <CommandGroup heading="Go to">
             {NAV_ITEMS.map(({ to, label, icon: Icon, key }) => (
               <CommandItem key={to} onSelect={() => run(() => navigate(to))}>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useStore, type ProfileData } from '../../store/useStore';
 import { normalizeProfile } from '../../lib/profile';
 import { ImportReview } from '../ImportReview';
@@ -11,7 +12,8 @@ import workerSrc from 'pdfjs-dist/build/pdf.worker.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 
 export function MagicImport() {
-  const [text, setText] = useState('');
+  const location = useLocation();
+  const [text, setText] = useState<string>(() => (location.state as { resumeText?: string } | null)?.resumeText ?? ''); // from the omnibox
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);

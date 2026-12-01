@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useStore, type AppPreferences } from '../../store/useStore';
 import { SectionHeader, SettingRow } from './SectionHeader';
 
@@ -44,6 +45,11 @@ export default function General() {
               <option key={value} value={value}>{example}</option>
             ))}
           </select>
+        </SettingRow>
+        <SettingRow label="Guided setup" help="Walk through import, review and setup again. Your data stays as it is until you apply an import.">
+          <Link to="/welcome" className="inline-flex px-3 py-2 text-sm font-medium rounded-md bg-secondary text-secondary-foreground border border-border hover:bg-accent">
+            Run setup again
+          </Link>
         </SettingRow>
       </div>
     </>
