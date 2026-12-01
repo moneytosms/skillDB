@@ -407,8 +407,8 @@ export default function ResumeBuilder() {
       </div>
       
       {profile.experience.length === 0 && (
-         <p className="text-center text-sm text-amber-600 font-medium mt-4">
-           You need to add at least one experience entry in your <Link to="/profile" className="underline">Profile</Link> first.
+         <p className="text-center text-sm text-muted-foreground mt-4">
+           You need to add at least one experience entry in your <Link to="/profile" className="underline text-foreground">Vault</Link> first.
          </p>
       )}
 
