@@ -8,9 +8,9 @@ export const inputClass = 'w-full px-3 py-2 text-sm';
 export const addButtonClass =
   'self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90';
 
-export function Field({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+export function Field({ label, children, className = '', focus }: { label: string; children: ReactNode; className?: string; focus?: string }) {
   return (
-    <label className={`flex flex-col gap-1 ${className}`}>
+    <label data-focus={focus} className={`flex flex-col gap-1 ${className}`}>
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
@@ -26,15 +26,17 @@ type EntityCardProps = {
   isLast: boolean;
   onMove: (direction: 'up' | 'down') => void;
   onDelete: () => void;
+  /** data-focus target for ATS Fix links, e.g. experience/<id> */
+  focus?: string;
   children: ReactNode;
 };
 
 /** Card shell shared by the entity editors: title, reorder, and delete (confirmed only when there is content). */
-export function EntityCard({ title, noun, hasContent, isFirst, isLast, onMove, onDelete, children }: EntityCardProps) {
+export function EntityCard({ title, noun, hasContent, isFirst, isLast, onMove, onDelete, focus, children }: EntityCardProps) {
   const [confirming, setConfirming] = useState(false);
   const iconButton = 'p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:pointer-events-none';
   return (
-    <div className="bg-card border border-border rounded-xl shadow-sm p-4 flex flex-col gap-4">
+    <div data-focus={focus} className="bg-card border border-border rounded-xl shadow-sm p-4 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold truncate">{title}</h3>
         <div className="flex items-center gap-1">
@@ -100,6 +102,7 @@ export function ExperienceEditor() {
             isLast={i === experience.length - 1}
             onMove={(d) => moveExperience(exp.id, d)}
             onDelete={() => deleteExperience(exp.id)}
+            focus={`experience/${exp.id}`}
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Company">
@@ -127,7 +130,7 @@ export function ExperienceEditor() {
             </label>
             <div className="flex flex-col gap-2">
               <span className="text-xs font-medium text-muted-foreground">Bullets: one achievement each, with a number where you can</span>
-              <BulletList bullets={exp.bullets} onChange={(bullets) => set({ bullets })} context={{ role: exp.role, company: exp.company }} />
+              <BulletList expId={exp.id} bullets={exp.bullets} onChange={(bullets) => set({ bullets })} context={{ role: exp.role, company: exp.company }} />
             </div>
           </EntityCard>
         );

@@ -28,6 +28,7 @@ export function EducationEditor() {
             isLast={i === education.length - 1}
             onMove={(d) => moveEducation(edu.id, d)}
             onDelete={() => deleteEducation(edu.id)}
+            focus={`education/${edu.id}`}
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Institution">

@@ -82,7 +82,7 @@ const SECTIONS: Section[] = [
     id: 'import',
     label: 'Import',
     purpose: 'Fill the vault from an old resume',
-    context: 'Upload a PDF or paste text and an AI model fills the sections above. Review each section afterwards.',
+    context: 'Upload a PDF, DOCX or image. It is read on this device; an AI model is optional.',
     count: () => null,
     complete: () => false,
     Editor: MagicImport,
@@ -129,6 +129,36 @@ export default function Profile() {
   const next = SECTIONS[index + 1];
   const done = FILLABLE.filter((s) => s.complete(profile)).length;
   const Editor = section.Editor;
+  const focus = params.get('focus');
+
+  // ATS Fix links: scroll to the field, focus it and flash a ring for 2 s.
+  useEffect(() => {
+    if (!focus) return;
+    let clear: ReturnType<typeof setTimeout> | undefined;
+    let target: HTMLElement | null = null;
+    const locate = () => document.querySelector<HTMLElement>(`[data-focus="${focus}"]`);
+    const show = (el: HTMLElement) => {
+      target = el;
+      el.scrollIntoView?.({ block: 'center' });
+      const input = el.matches('input, textarea, select') ? el : el.querySelector<HTMLElement>('input, textarea, select');
+      (input ?? el).focus({ preventScroll: true });
+      el.classList.add('ring-2', 'ring-ring');
+      clear = setTimeout(() => el.classList.remove('ring-2', 'ring-ring'), 2000);
+    };
+    const found = locate();
+    let frame: number | undefined;
+    if (found) show(found);
+    else
+      frame = requestAnimationFrame(() => {
+        const late = locate();
+        if (late) show(late);
+      });
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (clear) clearTimeout(clear);
+      target?.classList.remove('ring-2', 'ring-ring');
+    };
+  }, [focus, section.id]);
 
   const go = (id: SectionId) => {
     setParams({ section: id });

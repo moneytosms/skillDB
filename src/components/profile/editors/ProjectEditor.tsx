@@ -29,6 +29,7 @@ export function ProjectEditor() {
             isLast={i === projects.length - 1}
             onMove={(d) => moveProject(proj.id, d)}
             onDelete={() => deleteProject(proj.id)}
+            focus={`projects/${proj.id}`}
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Name">

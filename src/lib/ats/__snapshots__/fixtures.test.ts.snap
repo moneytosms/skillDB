@@ -1,0 +1,301 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ATS score on fixture resumes > scores compact stably > no job description 1`] = `
+{
+  "band": "strong",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 99,
+}
+`;
+
+exports[`ATS score on fixture resumes > scores compact stably > with job description 1`] = `
+{
+  "band": "good",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "jd",
+      "label": "Job match",
+      "max": 35,
+      "score": 13,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 77,
+}
+`;
+
+exports[`ATS score on fixture resumes > scores executive stably > no job description 1`] = `
+{
+  "band": "strong",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 99,
+}
+`;
+
+exports[`ATS score on fixture resumes > scores executive stably > with job description 1`] = `
+{
+  "band": "good",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "jd",
+      "label": "Job match",
+      "max": 35,
+      "score": 13,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 77,
+}
+`;
+
+exports[`ATS score on fixture resumes > scores modern stably > no job description 1`] = `
+{
+  "band": "strong",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 99,
+}
+`;
+
+exports[`ATS score on fixture resumes > scores modern stably > with job description 1`] = `
+{
+  "band": "good",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "jd",
+      "label": "Job match",
+      "max": 35,
+      "score": 18.5,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 83,
+}
+`;
+
+exports[`ATS score on fixture resumes > scores red-accent stably > no job description 1`] = `
+{
+  "band": "strong",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 24.25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 98,
+}
+`;
+
+exports[`ATS score on fixture resumes > scores red-accent stably > with job description 1`] = `
+{
+  "band": "strong",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "jd",
+      "label": "Job match",
+      "max": 35,
+      "score": 24,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 24.25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 88,
+}
+`;
+
+exports[`ATS score on fixture resumes > scores standard stably > no job description 1`] = `
+{
+  "band": "strong",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 99,
+}
+`;
+
+exports[`ATS score on fixture resumes > scores standard stably > with job description 1`] = `
+{
+  "band": "good",
+  "groups": [
+    {
+      "id": "parse",
+      "label": "Parsing",
+      "max": 30,
+      "score": 30,
+    },
+    {
+      "id": "jd",
+      "label": "Job match",
+      "max": 35,
+      "score": 18.5,
+    },
+    {
+      "id": "content",
+      "label": "Content",
+      "max": 25,
+      "score": 25,
+    },
+    {
+      "id": "format",
+      "label": "Format",
+      "max": 10,
+      "score": 9.33,
+    },
+  ],
+  "score": 83,
+}
+`;

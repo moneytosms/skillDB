@@ -15,7 +15,7 @@ export function SkillsEditor() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div data-focus="skills" className="flex flex-col gap-4">
       {skills.length === 0 && <EmptyState>No skill groups yet. Start with Languages, then Frameworks and Tools.</EmptyState>}
       {skills.map((skill: Skill, i) => {
         const set = (patch: Partial<Skill>) => updateSkill(skill.id, patch);

@@ -32,6 +32,7 @@ export function MiscEditor() {
             isLast={i === items.length - 1}
             onMove={(d) => moveMiscItem(item.id, d)}
             onDelete={() => deleteMiscItem(item.id)}
+            focus={`miscellaneous/${item.id}`}
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Type">

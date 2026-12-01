@@ -13,12 +13,14 @@ import { TagInput } from './TagInput';
 type RewriteContext = { role: string; company: string };
 
 type BulletListProps = {
+  /** experience id, used for data-focus targets */
+  expId: string;
   bullets: Bullet[];
   onChange: (next: Bullet[]) => void;
   context: RewriteContext;
 };
 
-export function BulletList({ bullets, onChange, context }: BulletListProps) {
+export function BulletList({ expId, bullets, onChange, context }: BulletListProps) {
   const focusId = useRef<string | null>(null);
 
   const update = (id: string, patch: Partial<Bullet>) =>
@@ -45,6 +47,7 @@ export function BulletList({ bullets, onChange, context }: BulletListProps) {
           {bullets.map((b, i) => (
             <BulletRow
               key={b.id}
+              focus={`experience/${expId}/bullets/${b.id}`}
               bullet={b}
               index={i}
               isLast={i === bullets.length - 1}
@@ -70,6 +73,7 @@ export function BulletList({ bullets, onChange, context }: BulletListProps) {
 }
 
 type BulletRowProps = {
+  focus: string;
   bullet: Bullet;
   index: number;
   isLast: boolean;
@@ -81,7 +85,7 @@ type BulletRowProps = {
   onAddAfter: () => void;
 };
 
-function BulletRow({ bullet, index, isLast, autoFocus, onFocused, context, onUpdate, onDelete, onAddAfter }: BulletRowProps) {
+function BulletRow({ focus, bullet, index, isLast, autoFocus, onFocused, context, onUpdate, onDelete, onAddAfter }: BulletRowProps) {
   const { ref, handleRef, isDragging } = useSortable({ id: bullet.id, index });
   const textRef = useRef<HTMLTextAreaElement>(null);
   const hasModel = useHasModel('rewrite');
@@ -114,7 +118,7 @@ function BulletRow({ bullet, index, isLast, autoFocus, onFocused, context, onUpd
   };
 
   return (
-    <li ref={ref} className={`flex gap-2 p-2 rounded-lg bg-secondary border border-border ${isDragging ? 'opacity-60' : ''}`}>
+    <li ref={ref} data-focus={focus} className={`flex gap-2 p-2 rounded-lg bg-secondary border border-border ${isDragging ? 'opacity-60' : ''}`}>
       <button
         ref={handleRef}
         type="button"
