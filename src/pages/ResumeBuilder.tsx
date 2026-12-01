@@ -126,8 +126,8 @@ export default function ResumeBuilder() {
 
   if (generatedMd) {
     return (
-      <div className="h-full flex flex-col bg-[#FAFAFA] dark:bg-[#0A0A0A] print:h-auto print:bg-white print:dark:bg-white">
-        <div className="no-print bg-white dark:bg-[#141414] border-b border-[#E5E5E5] dark:border-gray-800 p-4 flex flex-col sm:flex-row justify-between sm:items-start sticky top-0 z-10 gap-4">
+      <div className="h-full flex flex-col bg-background print:h-auto print:bg-background">
+        <div className="no-print bg-card border-b border-border p-4 flex flex-col sm:flex-row justify-between sm:items-start sticky top-0 z-10 gap-4">
           <div className="flex-1 w-full max-w-xl min-w-0 mr-4 mt-1 flex items-center">
              <input 
                type="text" 
@@ -135,18 +135,18 @@ export default function ResumeBuilder() {
                value={regenerationPrompt}
                onChange={(e) => setRegenerationPrompt(e.target.value)}
                onKeyDown={(e) => { if (e.key === 'Enter') { handleGenerate(); } }}
-               className="w-full bg-gray-50 dark:bg-[#2A2A2A] border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-2 text-sm text-gray-800 dark:text-gray-200 outline-none focus:border-blue-500 transition-colors"
+               className="w-full bg-card border border-input rounded-lg px-4 py-2 text-sm text-foreground outline-none focus-visible:border-ring transition-colors"
              />
           </div>
           
           <div className="flex flex-col gap-3 w-full sm:w-auto">
             {/* Template & Styling Tools */}
             <div className="flex items-center gap-2 flex-wrap sm:justify-end">
-              <div className="flex items-center bg-gray-100 dark:bg-gray-800 py-1.5 px-3 rounded-lg border border-gray-200 dark:border-gray-700 flex-1 sm:flex-none">
+              <div className="flex items-center bg-muted py-1.5 px-3 rounded-lg border border-border flex-1 sm:flex-none">
                  <select 
                    value={latexTemplate} 
                    onChange={(e) => { setLatexTemplate(e.target.value); setGeneratedLatex(''); setShowLatexView(false); }}
-                   className="bg-transparent text-sm w-full outline-none text-gray-800 dark:text-gray-200 max-w-[150px] truncate"
+                   className="bg-transparent text-sm w-full outline-none text-foreground max-w-[150px] truncate"
                  >
                    <option value="1">Temp 1 (Tech)</option>
                    <option value="2">Temp 2 (Modern)</option>
@@ -157,10 +157,10 @@ export default function ResumeBuilder() {
                  </select>
               </div>
 
-              <div className="flex items-center bg-gray-100 dark:bg-gray-800 py-1.5 px-3 rounded-lg border border-gray-200 dark:border-gray-700 flex-1 sm:flex-none">
+              <div className="flex items-center bg-muted py-1.5 px-3 rounded-lg border border-border flex-1 sm:flex-none">
                  <select 
                    value={latexStyle} onChange={(e) => { setLatexStyle(e.target.value); setGeneratedLatex(''); setShowLatexView(false); }}
-                   className="bg-transparent text-sm w-full outline-none text-gray-800 dark:text-gray-200 max-w-[150px] truncate"
+                   className="bg-transparent text-sm w-full outline-none text-foreground max-w-[150px] truncate"
                  >
                    <option value="Minimalist & Clean">Minimalist</option>
                    <option value="Bold & Modern">Bold Modern</option>
@@ -169,10 +169,10 @@ export default function ResumeBuilder() {
                  </select>
               </div>
 
-              <div className="flex items-center bg-gray-100 dark:bg-gray-800 py-1.5 px-3 rounded-lg border border-gray-200 dark:border-gray-700 flex-1 sm:flex-none">
+              <div className="flex items-center bg-muted py-1.5 px-3 rounded-lg border border-border flex-1 sm:flex-none">
                  <select 
                    value={latexFont} onChange={(e) => { setLatexFont(e.target.value); setGeneratedLatex(''); setShowLatexView(false); }}
-                   className="bg-transparent text-sm w-full outline-none text-gray-800 dark:text-gray-200 max-w-[130px] truncate"
+                   className="bg-transparent text-sm w-full outline-none text-foreground max-w-[130px] truncate"
                  >
                    <option value="Serif">Serif</option>
                    <option value="Sans-Serif">Sans-Serif</option>
@@ -182,10 +182,10 @@ export default function ResumeBuilder() {
                  </select>
               </div>
 
-              <div className="flex items-center bg-gray-100 dark:bg-gray-800 py-1.5 px-3 rounded-lg border border-gray-200 dark:border-gray-700 flex-1 sm:flex-none">
+              <div className="flex items-center bg-muted py-1.5 px-3 rounded-lg border border-border flex-1 sm:flex-none">
                  <select 
                    value={latexDocType} onChange={(e) => { setLatexDocType(e.target.value); setGeneratedLatex(''); setShowLatexView(false); }}
-                   className="bg-transparent text-sm w-full outline-none text-gray-800 dark:text-gray-200 max-w-[150px] truncate"
+                   className="bg-transparent text-sm w-full outline-none text-foreground max-w-[150px] truncate"
                  >
                    <option value="Resume">Resume</option>
                    <option value="CV">CV</option>
@@ -203,7 +203,7 @@ export default function ResumeBuilder() {
                   setIsEditingJson(!isEditingJson);
                   setGeneratedLatex('');
                 }} 
-                className="flex items-center justify-center gap-2 bg-gray-200 text-gray-800 dark:bg-gray-800 dark:text-gray-200 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors text-sm font-medium shrink-0"
+                className="flex items-center justify-center gap-2 bg-muted text-foreground px-4 py-2 rounded-lg hover:bg-accent transition-colors text-sm font-medium shrink-0"
               >
                 {isEditingJson ? <><Save size={16} /> Save Data</> : <><Edit2 size={16} /> Edit Data</>}
               </button>
@@ -211,7 +211,7 @@ export default function ResumeBuilder() {
               <button 
                 onClick={handleGenerate}
                 disabled={isGenerating}
-                className="flex items-center justify-center gap-2 bg-slate-800 text-white dark:bg-slate-700 px-4 py-2 rounded-lg hover:bg-slate-900 transition-colors text-sm font-medium shrink-0 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium shrink-0 disabled:opacity-50"
               >
                 {isGenerating ? <><Loader2 size={16} className="animate-spin" /> ...</> : <><Sparkles size={16} /> Regenerate</>}
               </button>
@@ -229,13 +229,13 @@ export default function ResumeBuilder() {
                   }
                 }}
                 disabled={isGeneratingLatex}
-                className="flex items-center justify-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium shrink-0 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium shrink-0 disabled:opacity-50"
               >
                 {isGeneratingLatex ? <><Loader2 size={16} className="animate-spin" /> ...</> : showLatexView ? <><LayoutTemplate size={16} /> View HTML Preview</> : <><FileText size={16} /> View LaTeX Code</>}
               </button>
 
               {!showLatexView && (
-                <button onClick={handleDownloadPDF} disabled={isCompilingPDF} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium shrink-0 disabled:opacity-50">
+                <button onClick={handleDownloadPDF} disabled={isCompilingPDF} className="flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium shrink-0 disabled:opacity-50">
                   {isCompilingPDF ? <><Loader2 size={16} className="animate-spin" /> Compiling...</> : <><Download size={16} /> Download A4 PDF</>}
                 </button>
               )}
@@ -247,7 +247,7 @@ export default function ResumeBuilder() {
            {isEditingJson ? (
              <div className="max-w-[850px] mx-auto h-full flex flex-col">
                <div className="flex justify-between items-center mb-2">
-                 <h2 className="text-sm font-semibold dark:text-gray-200">Raw JSON Edit</h2>
+                 <h2 className="text-sm font-semibold">Raw JSON Edit</h2>
                  <button 
                    onClick={() => {
                      try {
@@ -258,7 +258,7 @@ export default function ResumeBuilder() {
                         toast.error("Invalid JSON data");
                      }
                    }}
-                   className="text-xs bg-black text-white dark:bg-white dark:text-black px-3 py-1.5 rounded-md font-medium"
+                   className="text-xs bg-primary text-primary-foreground px-3 py-1.5 rounded-md font-medium"
                  >
                    Apply Changes
                  </button>
@@ -266,7 +266,7 @@ export default function ResumeBuilder() {
                <textarea 
                  value={editedJson}
                  onChange={(e) => setEditedJson(e.target.value)}
-                 className="w-full flex-1 p-4 font-mono text-xs md:text-sm bg-white dark:bg-[#1A1A1A] border border-gray-300 dark:border-gray-700 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 overflow-y-auto dark:text-gray-300 min-h-[600px]"
+                 className="w-full flex-1 p-4 font-mono text-xs md:text-sm bg-card border border-input rounded-lg shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring overflow-y-auto min-h-[600px]"
                  spellCheck="false"
                />
              </div>
@@ -283,28 +283,28 @@ export default function ResumeBuilder() {
                         document.body.appendChild(element); // Required for this to work in FireFox
                         element.click();
                         document.body.removeChild(element);
-                    }} className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 text-sm font-bold flex items-center gap-1"><Download size={14} /> Download .tex</button>
+                    }} className="text-primary hover:text-primary/80 text-sm font-bold flex items-center gap-1"><Download size={14} /> Download .tex</button>
                     
                     <form action="https://www.overleaf.com/docs" method="POST" target="_blank" className="m-0 p-0 inline-flex">
                        <input type="hidden" name="snip" value={generatedLatex} />
-                       <button type="submit" className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 text-sm font-bold flex items-center gap-1"><LayoutTemplate size={14} /> Open in Overleaf</button>
+                       <button type="submit" className="text-primary hover:text-primary/80 text-sm font-bold flex items-center gap-1"><LayoutTemplate size={14} /> Open in Overleaf</button>
                     </form>
 
                     <button onClick={() => {
                         navigator.clipboard.writeText(generatedLatex);
                         toast.success("LaTeX copied to clipboard!");
-                    }} className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 text-sm font-medium flex items-center gap-1"><FileText size={14} /> Copy LaTeX</button>
+                    }} className="text-primary hover:text-primary/80 text-sm font-medium flex items-center gap-1"><FileText size={14} /> Copy LaTeX</button>
                   </div>
                 </div>
                 <textarea 
                   value={generatedLatex} 
                   readOnly 
-                  className="w-full flex-1 min-h-[600px] p-4 font-mono text-xs md:text-sm bg-gray-50 dark:bg-[#1A1A1A] border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none dark:text-gray-300" 
+                  className="w-full flex-1 min-h-[600px] p-4 font-mono text-xs md:text-sm bg-card border border-input rounded-lg focus:outline-none" 
                 />
               </div>
            ) : (
             <>
-             <div className="mb-4 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 p-3 rounded-lg flex items-start gap-2 text-indigo-800 dark:text-indigo-300">
+             <div className="mb-4 bg-primary/10 border border-primary/30 p-3 rounded-lg flex items-start gap-2 text-foreground">
                <Info size={18} className="shrink-0 mt-0.5" />
                <p className="text-sm"><strong>Note:</strong> What you see below is what you get. Click <strong>Download A4 PDF</strong> to download exactly this preview as a PDF.</p>
              </div>
@@ -323,42 +323,42 @@ export default function ResumeBuilder() {
   }
 
   return (
-    <div className="p-4 md:p-8 max-w-4xl mx-auto h-full flex flex-col dark:text-gray-100">
+    <div className="p-4 md:p-8 max-w-4xl mx-auto h-full flex flex-col">
       <header className="mb-6 shrink-0">
         <h1 className="text-3xl font-bold tracking-tight mb-2 flex items-center gap-2">
           Resume Builder <Sparkles size={24} className="text-amber-500" />
         </h1>
-        <p className="text-gray-500 dark:text-gray-400">Paste a job description below. We'll contextualize your profile vault into a targeted, ATS-friendly JSON format rendered as a clean template.</p>
+        <p className="text-muted-foreground">Paste a job description below. We'll contextualize your profile vault into a targeted, ATS-friendly JSON format rendered as a clean template.</p>
       </header>
 
       {error && (
-        <div className="bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 p-4 rounded-md mb-6 border border-red-100 dark:border-red-900/50 flex justify-between">
+        <div className="bg-destructive/10 text-destructive p-4 rounded-md mb-6 border border-destructive/30 flex justify-between">
           <span>{error}</span>
-          <Link to="/settings" className="text-red-800 dark:text-red-300 underline uppercase text-xs font-bold py-1">Go to Settings</Link>
+          <Link to="/settings" className="text-destructive underline uppercase text-xs font-bold py-1">Go to Settings</Link>
         </div>
       )}
 
-      <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-gray-800 rounded-xl shadow-sm overflow-hidden mb-6">
-        <div className="p-4 border-b border-[#E5E5E5] dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex justify-between items-center">
+      <div className="flex-1 flex flex-col min-h-0 bg-card border border-border rounded-xl shadow-sm overflow-hidden mb-6">
+        <div className="p-4 border-b border-border bg-muted/50 flex justify-between items-center">
             <h2 className="font-semibold text-sm">Target Job Description</h2>
         </div>
         <textarea
           value={jobDesc}
           onChange={(e) => setJobDesc(e.target.value)}
           placeholder="Paste the requirements, responsibilities, and details of the job here..."
-          className="flex-1 p-6 w-full resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 font-mono text-sm leading-relaxed bg-transparent dark:text-gray-300 dark:placeholder-gray-600 min-h-[200px]"
+          className="flex-1 p-6 w-full resize-none focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 font-mono text-sm leading-relaxed bg-transparent placeholder:text-muted-foreground min-h-[200px]"
         />
       </div>
 
-      <div className="bg-white dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-gray-800 rounded-xl shadow-sm overflow-hidden mb-6 shrink-0">
-        <div className="p-4 border-b border-[#E5E5E5] dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50">
+      <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden mb-6 shrink-0">
+        <div className="p-4 border-b border-border bg-muted/50">
             <h2 className="font-semibold text-sm">Custom Instructions (Optional)</h2>
         </div>
         <textarea
           value={customInstructions}
           onChange={(e) => setCustomInstructions(e.target.value)}
           placeholder="e.g., 'Emphasize my leadership skills', 'Focus on backend technologies', 'Make sure to include my LeetCode profile', 'Ensure the resume fills the entire page'"
-          className="p-4 w-full resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm leading-relaxed bg-transparent dark:text-gray-300 dark:placeholder-gray-600 h-24"
+          className="p-4 w-full resize-none focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 text-sm leading-relaxed bg-transparent placeholder:text-muted-foreground h-24"
         />
       </div>
 
@@ -366,7 +366,7 @@ export default function ResumeBuilder() {
         {resumes.length > 0 && (
           <button 
             onClick={() => setShowHistory(true)}
-            className="bg-transparent text-gray-600 dark:text-gray-400 px-6 py-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-sm font-semibold flex items-center gap-2"
+            className="bg-transparent text-muted-foreground px-6 py-3 rounded-xl hover:bg-muted transition-colors text-sm font-semibold flex items-center gap-2"
           >
             <History size={16} /> History
           </button>
@@ -376,14 +376,14 @@ export default function ResumeBuilder() {
             setJobDesc('');
             setCustomInstructions('');
           }}
-          className="bg-transparent text-gray-600 dark:text-gray-400 px-6 py-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-sm font-semibold"
+          className="bg-transparent text-muted-foreground px-6 py-3 rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
         >
           Clear
         </button>
         <button 
           onClick={handleGenerate}
           disabled={isGenerating || !jobDesc.trim() || profile.experience.length === 0}
-          className="bg-blue-600 text-white px-8 py-3 rounded-xl hover:bg-blue-700 disabled:bg-gray-300 disabled:dark:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed transition-colors text-sm font-semibold flex items-center gap-2 shadow-lg shadow-blue-500/20"
+          className="bg-primary text-primary-foreground px-8 py-3 rounded-xl hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed transition-colors text-sm font-semibold flex items-center gap-2 shadow-lg shadow-primary/20"
         >
           {isGenerating ? <><Loader2 size={18} className="animate-spin" /> Analyzing via {preferences.aiProvider}...</> : `Generate Resume (${preferences.aiProvider.toUpperCase()})`}
         </button>
@@ -397,30 +397,30 @@ export default function ResumeBuilder() {
 
       {/* History Modal */}
       {showHistory && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex justify-end">
-          <div className="bg-white dark:bg-[#141414] w-[400px] h-full shadow-2xl flex flex-col border-l border-[#E5E5E5] dark:border-gray-800">
-            <div className="p-4 border-b border-[#E5E5E5] dark:border-gray-800 flex justify-between items-center">
-              <h2 className="font-semibold flex items-center gap-2 text-gray-900 dark:text-white"><History size={18} /> Generated Resumes</h2>
-              <button onClick={() => setShowHistory(false)} className="text-gray-500 hover:text-black dark:hover:text-white p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800">
+        <div className="fixed inset-0 bg-foreground/50 z-50 flex justify-end">
+          <div className="bg-card w-[400px] h-full shadow-2xl flex flex-col border-l border-border">
+            <div className="p-4 border-b border-border flex justify-between items-center">
+              <h2 className="font-semibold flex items-center gap-2 text-foreground"><History size={18} /> Generated Resumes</h2>
+              <button onClick={() => setShowHistory(false)} className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted">
                 <X size={20} />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
               {resumes.length === 0 ? (
-                <p className="text-sm text-gray-500 text-center mt-10">No history yet.</p>
+                <p className="text-sm text-muted-foreground text-center mt-10">No history yet.</p>
               ) : (
                 resumes.map(r => (
-                  <div key={r.id} className="bg-gray-50 dark:bg-[#1A1A1A] border border-gray-200 dark:border-gray-800 p-3 rounded-lg flex flex-col gap-2 relative">
+                  <div key={r.id} className="bg-muted border border-border p-3 rounded-lg flex flex-col gap-2 relative">
                      <button 
                        onClick={() => deleteResume(r.id)}
-                       className="absolute top-2 right-2 text-gray-400 hover:text-red-500 p-1"
+                       className="absolute top-2 right-2 text-muted-foreground hover:text-destructive p-1"
                      >
                        <X size={14} />
                      </button>
-                     <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                     <p className="text-xs text-muted-foreground flex items-center gap-1">
                        <Clock size={12} /> {new Date(r.createdAt).toLocaleString()}
                      </p>
-                     <p className="text-sm text-gray-700 dark:text-gray-300 font-medium line-clamp-2 leading-snug">
+                     <p className="text-sm text-foreground font-medium line-clamp-2 leading-snug">
                        {r.jobDescription.split('\n')[0] || 'Generated Resume'}
                      </p>
                      <button
@@ -428,7 +428,7 @@ export default function ResumeBuilder() {
                          setGeneratedMd(r.content);
                          setShowHistory(false);
                        }}
-                       className="mt-2 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 py-1.5 px-3 rounded text-center hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
+                       className="mt-2 text-xs font-semibold text-primary bg-primary/10 py-1.5 px-3 rounded text-center hover:bg-primary/20 transition-colors"
                      >
                        Load Resume
                      </button>

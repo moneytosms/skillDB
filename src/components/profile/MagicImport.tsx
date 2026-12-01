@@ -99,14 +99,14 @@ export function MagicImport() {
         <h2 className="text-xl font-bold flex items-center gap-2 mb-2">
           <Sparkles className="text-amber-500" size={20} /> Magic Import
         </h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-muted-foreground">
           Upload your Resume PDF or LinkedIn Profile PDF, or simply paste the text below. 
           We'll use AI to parse it and populate your vault automatically.
         </p>
       </div>
 
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 rounded-md mb-4 text-sm">
+        <div className="p-3 bg-destructive/10 border border-destructive/30 text-destructive rounded-md mb-4 text-sm">
           {error}
         </div>
       )}
@@ -118,10 +118,10 @@ export function MagicImport() {
       )}
 
       <div className="mb-6">
-        <label className="flex items-center justify-center w-full h-32 px-4 transition bg-white dark:bg-[#141414] border-2 border-gray-300 dark:border-gray-700 border-dashed rounded-xl appearance-none cursor-pointer hover:border-blue-400 focus:outline-none hover:bg-blue-50 dark:hover:bg-blue-900/10">
+        <label className="flex items-center justify-center w-full h-32 px-4 transition bg-card border-2 border-input border-dashed rounded-xl appearance-none cursor-pointer hover:border-ring focus:outline-none hover:bg-muted">
           <span className="flex items-center space-x-2">
-            <UploadCloud className="w-6 h-6 text-gray-600 dark:text-gray-400" />
-            <span className="font-medium text-gray-600 dark:text-gray-400">
+            <UploadCloud className="w-6 h-6 text-muted-foreground" />
+            <span className="font-medium text-muted-foreground">
               Drop resume PDF, or click to browse
             </span>
           </span>
@@ -131,21 +131,21 @@ export function MagicImport() {
 
       <div className="mb-6">
         <div className="flex items-center gap-2 mb-2">
-          <FileText size={16} className="text-gray-500" />
+          <FileText size={16} className="text-muted-foreground" />
           <span className="text-sm font-medium">Or paste text</span>
         </div>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Paste resume content or LinkedIn experience here..."
-          className="w-full h-48 p-4 bg-gray-50 dark:bg-[#141414] border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:outline-none resize-none font-mono text-sm dark:text-gray-300 dark:placeholder-gray-600"
+          className="w-full h-48 p-4 bg-background border border-input rounded-xl focus-visible:ring-2 focus-visible:ring-ring/20 focus:outline-none resize-none font-mono text-sm placeholder:text-muted-foreground"
         ></textarea>
       </div>
 
       <button
         onClick={handleExtract}
         disabled={loading || !text.trim()}
-        className="w-full py-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-lg shadow-blue-500/20"
+        className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20"
       >
           {loading ? (
           <><Loader2 className="animate-spin" size={18} /> Processing...</>

@@ -37,21 +37,21 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-dialog-title"
-        className="bg-white dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-gray-800 rounded-xl p-6 shadow-lg max-w-md w-full"
+        className="bg-card border border-border rounded-xl p-6 shadow-lg max-w-md w-full"
       >
-        <h2 id="export-dialog-title" className="text-lg font-semibold mb-2 dark:text-gray-100">
+        <h2 id="export-dialog-title" className="text-lg font-semibold mb-2">
           Export data
         </h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">Choose what to include in the file.</p>
+        <p className="text-sm text-muted-foreground mb-4">Choose what to include in the file.</p>
 
         <div className="space-y-3 mb-4">
           {GROUP_OPTIONS.map(option => (
-            <label key={option.id} className="flex items-center gap-3 text-sm font-medium cursor-pointer dark:text-gray-100">
+            <label key={option.id} className="flex items-center gap-3 text-sm font-medium cursor-pointer">
               <input
                 type="checkbox"
                 checked={selected.includes(option.id)}
@@ -64,7 +64,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
         </div>
 
         {selected.includes('apiKeys') && (
-          <div className="flex gap-2 items-start bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 text-red-700 dark:text-red-400 rounded-lg p-3 mb-4 text-sm">
+          <div className="flex gap-2 items-start bg-destructive/10 border border-destructive/30 text-destructive rounded-lg p-3 mb-4 text-sm">
             <AlertTriangle size={16} className="shrink-0 mt-0.5" />
             <p>API keys will be saved in plain text. Anyone with this file can use them.</p>
           </div>
@@ -73,13 +73,13 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
         <div className="flex justify-end gap-3">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-md text-sm font-medium bg-gray-100 dark:bg-gray-800 text-black dark:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+            className="px-4 py-2 rounded-md text-sm font-medium bg-muted text-foreground hover:bg-accent transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={handleExport}
-            className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 transition-colors"
+            className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
           >
             <Download size={16} /> Export JSON
           </button>
