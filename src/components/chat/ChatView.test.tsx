@@ -1,0 +1,81 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { simulateReadableStream } from 'ai';
+import { MockLanguageModelV4 } from 'ai/test';
+
+const usage = { inputTokens: { total: 3, noCache: 3, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 2, text: 2, reasoning: 0 } };
+const mockModel = new MockLanguageModelV4({
+  doStream: async () => ({
+    stream: simulateReadableStream({
+      initialDelayInMs: 50,
+      chunkDelayInMs: 50,
+      chunks: [
+        { type: 'text-start', id: '1' },
+        { type: 'text-delta', id: '1', delta: 'Hello ' },
+        { type: 'text-delta', id: '1', delta: 'there' },
+        { type: 'text-end', id: '1' },
+        { type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage },
+      ],
+    }),
+  }),
+} as never);
+
+vi.mock('../../lib/ai/taskModel', () => ({ taskModel: () => mockModel }));
+
+import { ChatView } from './ChatView';
+import { createThread, getThread, messageText } from '../../lib/chat/threads';
+import { db } from '../../lib/db';
+
+beforeEach(() => db.threads.clear());
+afterEach(cleanup);
+
+describe('ChatView', () => {
+  it('streams a reply, shows Stop while streaming, and persists the thread', async () => {
+    const thread = await createThread('coach');
+    const onSaved = vi.fn();
+    render(<ChatView thread={thread} onSaved={onSaved} />);
+
+    fireEvent.change(screen.getByPlaceholderText('Type your answer, or ask a question...'), { target: { value: 'Mock me please' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeTruthy();
+    expect(await screen.findByText('Hello there', {}, { timeout: 3000 })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy());
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    const saved = await getThread(thread.id);
+    expect(saved?.messages.map((m) => [m.role, messageText(m)])).toEqual([
+      ['user', 'Mock me please'],
+      ['assistant', 'Hello there'],
+    ]);
+    expect(saved?.title).toBe('Mock me please');
+  });
+
+  it('shows message actions', async () => {
+    const thread = await createThread('coach');
+    thread.messages = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
+    ];
+    render(<ChatView thread={thread} />);
+    expect(screen.getAllByRole('button', { name: 'Copy message' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Edit and resend' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Regenerate' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Branch from here' })).toHaveLength(2);
+  });
+
+  it('branches into a new thread up to the message', async () => {
+    const thread = await createThread('coach');
+    thread.messages = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
+    ];
+    const onSelectThread = vi.fn();
+    render(<ChatView thread={thread} onSelectThread={onSelectThread} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Branch from here' })[0]);
+    await waitFor(() => expect(onSelectThread).toHaveBeenCalled());
+    const branch = onSelectThread.mock.calls[0][0];
+    expect(branch.id).not.toBe(thread.id);
+    expect(branch.messages.map((m: { id: string }) => m.id)).toEqual(['u1']);
+  });
+});

@@ -1,56 +1,40 @@
-import { useState, useRef, useEffect } from 'react';
-import { useStore } from '../store/useStore';
-import { ChatMessage, chatWithCoach, useAI, aiErrorMessage } from '../lib/ai';
+import { useCallback, useEffect, useState } from 'react';
 import { TaskModelSelector } from '../components/ModelSelector';
 import { NeedsModel, useHasModel } from '../components/NeedsModel';
-import { Send, Bot, User, Loader2, Sparkles, Square } from 'lucide-react';
+import { ChatView } from '../components/chat/ChatView';
+import { ThreadList } from '../components/chat/ThreadList';
+import { PromptBar } from '../components/chat/PromptBar';
+import { createThread, listThreads, type Thread } from '../lib/chat/threads';
+import { MessagesSquare, Sparkles } from 'lucide-react';
 import { cn } from '../lib/utils';
-import Markdown from 'react-markdown';
 
 export default function InterviewChat() {
-  const { profile } = useStore();
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: 'assistant',
-      content: "Hi there! I'm your AI Interview Coach. I've reviewed your profile and experience. What kind of role are you preparing for, or do you have a specific interview question you'd like to practice?"
-    }
-  ]);
-  const [input, setInput] = useState('');
-  const { run, stop, running: isLoading } = useAI();
   const hasModel = useHasModel('chat');
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const [thread, setThread] = useState<Thread | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [listOpen, setListOpen] = useState(false);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    let cancelled = false;
+    (async () => {
+      const [latest] = await listThreads();
+      const next = latest ?? (await createThread('coach'));
+      if (!cancelled) setThread((t) => t ?? next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading) return;
-
-    const userMessage: ChatMessage = { role: 'user', content: input.trim() };
-    const newMessages = [...messages, userMessage];
-    
-    setMessages(newMessages);
-    setInput('');
-
-    try {
-      const profileContext = JSON.stringify(profile, null, 2);
-      const assistantReply = await run((signal) => chatWithCoach(newMessages, profileContext, signal));
-      if (assistantReply === undefined) return;
-      
-      setMessages([...newMessages, { role: 'assistant', content: assistantReply }]);
-    } catch (error: any) {
-      setMessages([...newMessages, { role: 'assistant', content: `**Error:** ${aiErrorMessage(error)}` }]);
-    }
-  };
+  const select = useCallback((t: Thread) => {
+    setThread(t);
+    setListOpen(false);
+    setRefreshKey((k) => k + 1);
+  }, []);
+  const onSaved = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] md:h-[calc(100vh)] w-full max-w-4xl mx-auto md:p-6 p-0">
+    <div className="flex flex-col h-[calc(100vh-4rem)] md:h-[calc(100vh)] w-full max-w-6xl mx-auto md:p-6 p-0">
       <div className="bg-card border-b md:border border-border md:rounded-t-2xl p-4 md:p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between shadow-sm z-10">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
@@ -61,8 +45,19 @@ export default function InterviewChat() {
             <p className="text-sm text-muted-foreground">Practice questions tailored to your profile</p>
           </div>
         </div>
-        
+
         <div className="flex items-center gap-2">
+          {hasModel && (
+            <button
+              type="button"
+              onClick={() => setListOpen((o) => !o)}
+              aria-label={listOpen ? 'Hide chats' : 'Show chats'}
+              aria-expanded={listOpen}
+              className="md:hidden p-2 rounded-lg border border-border hover:bg-secondary transition-colors"
+            >
+              <MessagesSquare size={18} />
+            </button>
+          )}
           <TaskModelSelector task="chat" className="max-w-56 text-xs" />
         </div>
       </div>
@@ -72,135 +67,26 @@ export default function InterviewChat() {
           <NeedsModel feature="Interview Coach" />
         </div>
       ) : (
-      <>
-      <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-background md:border-x border-border space-y-6">
-        {messages.map((message, i) => (
-          <div
-            key={i}
+        <div className="flex flex-1 min-h-0 relative">
+          <aside
             className={cn(
-              "flex w-full",
-              message.role === 'user' ? "justify-end" : "justify-start"
+              'w-64 shrink-0 bg-card border-r md:border-l md:border-b border-border md:rounded-bl-2xl min-h-0',
+              listOpen ? 'absolute inset-y-0 left-0 z-20 flex flex-col shadow-sm' : 'hidden md:flex md:flex-col',
             )}
           >
-            <div className={cn(
-              "flex max-w-[85%] md:max-w-[75%] gap-3",
-              message.role === 'user' ? "flex-row-reverse" : "flex-row"
-            )}>
-              <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shrink-0">
-                {message.role === 'user' ? (
-                  <div className="bg-muted w-full h-full rounded-full flex items-center justify-center">
-                    <User size={16} className="text-muted-foreground" />
-                  </div>
-                ) : (
-                  <div className="bg-primary/10 w-full h-full rounded-full flex items-center justify-center">
-                    <Bot size={18} className="text-primary" />
-                  </div>
-                )}
-              </div>
-              <div className={cn(
-                "px-4 py-3 rounded-2xl",
-                message.role === 'user' 
-                  ? "bg-primary text-primary-foreground rounded-tr-sm" 
-                  : "bg-card border border-border text-card-foreground rounded-tl-sm shadow-sm"
-              )}>
-                <div className="prose prose-sm dark:prose-invert max-w-none">
-                  <Markdown>{message.content}</Markdown>
-                </div>
-              </div>
-            </div>
+            <ThreadList activeId={thread?.id} refreshKey={refreshKey} onSelect={select} />
+          </aside>
+          <div className="flex flex-col flex-1 min-w-0 min-h-0">
+            {thread ? (
+              <ChatView key={thread.id} thread={thread} onSaved={onSaved} onSelectThread={select} />
+            ) : (
+              <>
+                <div className="flex-1 bg-background md:border-x border-border" />
+                <PromptBar status="ready" onSend={() => {}} onStop={() => {}} tokens={0} disabled />
+              </>
+            )}
           </div>
-        ))}
-        {isLoading && (
-          <div className="flex w-full justify-start">
-            <div className="flex max-w-[85%] md:max-w-[75%] gap-3 flex-row">
-              <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-primary/10">
-                <Bot size={18} className="text-primary" />
-              </div>
-              <div className="px-5 py-4 rounded-2xl bg-card border border-border rounded-tl-sm shadow-sm flex items-center gap-2">
-                <Loader2 size={16} className="animate-spin text-primary" />
-                <span className="text-sm text-muted-foreground">Coach is typing...</span>
-              </div>
-            </div>
-          </div>
-        )}
-        <div ref={messagesEndRef} />
-      </div>
-
-      <div className="bg-card border-t md:border border-border md:rounded-b-2xl p-4 shadow-sm z-10 pb-8 md:pb-4 flex flex-col">
-        <div className="flex flex-wrap gap-2 mb-3">
-          {messages.length === 1 && [
-            "Ask me a behavioral question",
-            "What are my strengths?",
-            "Any resume gaps to address?",
-            "Help me introduce myself"
-          ].map((prompt, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => setInput(prompt)}
-              className="px-3 py-1.5 text-xs bg-primary/10 text-primary border border-primary/30 rounded-full hover:bg-primary/20 transition-colors whitespace-nowrap"
-            >
-              {prompt}
-            </button>
-          ))}
-          {messages.length > 1 && (
-            <button
-              type="button"
-              onClick={() => {
-                setMessages([
-                  {
-                    role: 'assistant',
-                    content: "Hi there! I'm your AI Interview Coach. I've reviewed your profile and experience. What kind of role are you preparing for, or do you have a specific interview question you'd like to practice?"
-                  }
-                ]);
-                setInput('');
-              }}
-              className="px-3 py-1.5 text-xs bg-muted text-muted-foreground border border-border rounded-full hover:bg-accent transition-colors whitespace-nowrap ml-auto"
-            >
-              Reset Chat
-            </button>
-          )}
         </div>
-        <form onSubmit={handleSubmit} className="flex gap-2 relative items-end">
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSubmit(e);
-              }
-            }}
-            placeholder="Type your answer, or ask a question..."
-            className="w-full bg-background border border-input rounded-xl px-4 py-3 focus-visible:ring-2 focus-visible:ring-ring focus:outline-none resize-none min-h-[52px] max-h-32"
-            rows={1}
-            style={{ height: 'auto' }}
-          />
-          {isLoading ? (
-            <button
-              type="button"
-              onClick={stop}
-              aria-label="Stop"
-              className="bg-secondary text-secondary-foreground border border-border p-3 rounded-xl hover:bg-accent transition-colors flex-shrink-0 h-[52px] w-[52px] flex items-center justify-center"
-            >
-              <Square size={18} />
-            </button>
-          ) : (
-            <button
-              type="submit"
-              aria-label="Send"
-              disabled={!input.trim()}
-              className="bg-primary text-primary-foreground p-3 rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0 h-[52px] w-[52px] flex items-center justify-center"
-            >
-              <Send size={20} className={cn(input.trim() ? 'ml-1' : '')} />
-            </button>
-          )}
-        </form>
-        <div className="text-center mt-2 text-xs text-muted-foreground font-mono">
-          AI can make mistakes. Practice your answers carefully.
-        </div>
-      </div>
-      </>
       )}
     </div>
   );
