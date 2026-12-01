@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
 import ResumeBuilder from './pages/ResumeBuilder';
 import History from './pages/History';
+import Ats from './pages/Ats';
 import Settings from './pages/Settings';
 import InterviewChat from './pages/InterviewChat';
 import Onboarding from './pages/Onboarding';
@@ -20,6 +21,7 @@ export default function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/builder" element={<ResumeBuilder />} />
           <Route path="/chat" element={<InterviewChat />} />
+          <Route path="/ats" element={<Ats />} />
           <Route path="/history" element={<History />} />
           <Route path="/settings/:section?" element={<Settings />} />
         </Routes>

@@ -21,7 +21,7 @@ export function PersonalInfoEditor() {
   return (
     <div className="bg-card border border-border rounded-xl shadow-sm p-4 grid gap-3 sm:grid-cols-2">
       {FIELDS.map((f) => (
-        <Field key={f.key} label={f.label}>
+        <Field key={f.key} label={f.label} focus={`personalInfo/${f.key}`}>
           <input
             type={f.type ?? 'text'}
             value={info[f.key] ?? ''}
