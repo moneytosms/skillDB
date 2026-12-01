@@ -69,7 +69,7 @@ export default function InterviewChat() {
 
       {!hasModel ? (
         <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-background md:border-x md:border-b border-border md:rounded-b-2xl">
-          <NeedsModel task="chat" feature="Interview Coach" />
+          <NeedsModel feature="Interview Coach" />
         </div>
       ) : (
       <>

@@ -16,7 +16,7 @@ const linkClass =
 const primaryLink = `${linkClass} bg-primary text-primary-foreground hover:bg-primary/90`;
 const secondaryLink = `${linkClass} bg-secondary text-secondary-foreground border border-border hover:bg-accent`;
 
-export function NeedsModel({ feature }: { task: Task; feature: string }) {
+export function NeedsModel({ feature }: { feature: string }) {
   return (
     <div className="bg-card border border-border rounded-xl shadow-sm p-6 flex flex-col gap-4">
       <div>

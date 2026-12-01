@@ -390,7 +390,7 @@ export default function ResumeBuilder() {
       
       {!hasModel && (
         <div className="mt-6">
-          <NeedsModel task="tailor" feature="Resume generation" />
+          <NeedsModel feature="Resume generation" />
         </div>
       )}
 

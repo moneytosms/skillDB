@@ -50,7 +50,7 @@ describe('AI locked state', () => {
   it('renders the card with its free-options text on its own', () => {
     render(
       <MemoryRouter>
-        <NeedsModel task="tailor" feature="Resume generation" />
+        <NeedsModel feature="Resume generation" />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Resume generation needs a model' })).toBeTruthy();

@@ -147,7 +147,7 @@ export function MagicImport() {
       </div>
 
       {!hasModel ? (
-        <NeedsModel task="extract" feature="Magic Import" />
+        <NeedsModel feature="Magic Import" />
       ) : (
       <div className="flex gap-2">
         <button
