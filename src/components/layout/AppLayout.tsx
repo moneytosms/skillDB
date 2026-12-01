@@ -6,6 +6,7 @@ import { applyTheme } from '../../lib/theme';
 import { NAV_ITEMS } from '../../lib/nav';
 import { useStore } from '../../store/useStore';
 import { ExportDialog } from '../ExportDialog';
+import { StorageGuardBanner } from '../StorageGuardBanner';
 import { CommandPalette } from './CommandPalette';
 import { ShortcutsDialog } from './ShortcutsDialog';
 
@@ -157,6 +158,8 @@ export function AppLayout({ children }: AppLayoutProps) {
           {children}
         </div>
       </main>
+
+      <StorageGuardBanner />
 
       <CommandPalette
         open={paletteOpen}
