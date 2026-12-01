@@ -30,6 +30,14 @@ import { PROVIDER_IDS, type ProviderId } from '../lib/ai/providers';
 import type { RotationPolicy } from '../lib/ai/rotation';
 import type { Route, Task } from '../lib/ai/routing';
 import type { RenderOptions } from '../lib/render/options';
+import { normalizeProfile } from '../lib/profile';
+
+export type Bullet = {
+  id: string;
+  text: string;
+  skills: string[];
+  metric?: string;
+};
 
 export type Experience = {
   id: string;
@@ -38,7 +46,7 @@ export type Experience = {
   startDate: string;
   endDate: string;
   current: boolean;
-  description: string;
+  bullets: Bullet[];
 };
 
 export type Project = {
@@ -470,15 +478,16 @@ export const useStore = create<State>()(
         const keysBlocked = !!data.apiKeys && isVaultLocked();
         if (keysBlocked) toast.error('Unlock the vault to import keys');
         set((state) => ({
-          profile: data.profile || state.profile,
+          profile: data.profile ? normalizeProfile(data.profile) : state.profile,
           apiKeys: (!keysBlocked && data.apiKeys) || state.apiKeys,
           resumes: data.resumes || state.resumes,
         }));
       },
 
-      mergeProfileData: (data) =>
+      mergeProfileData: (incoming) =>
         set((state) => {
           const p = state.profile;
+          const data = normalizeProfile(incoming);
           
           const isSimilar = (s1: string, s2: string) => {
             if (!s1 && !s2) return true;
@@ -529,8 +538,8 @@ export const useStore = create<State>()(
                      // Union arrays (e.g. bullets or technologies)
                      const combined = [...existing[key]];
                      newItem[key].forEach((item: any) => {
-                       const itemStr = String(item);
-                       if (!combined.some(c => isSimilar(String(c), itemStr))) {
+                       const itemStr = String(item?.text ?? item); // bullets compare by text
+                       if (!combined.some(c => isSimilar(String(c?.text ?? c), itemStr))) {
                          combined.push(item);
                        }
                      });
@@ -614,7 +623,7 @@ export const useStore = create<State>()(
         set((state) => {
           const backup = (state.backups || []).find(b => b.id === id);
           if (backup) {
-            return { profile: JSON.parse(JSON.stringify(backup.profile)) };
+            return { profile: normalizeProfile(JSON.parse(JSON.stringify(backup.profile))) };
           }
           return state;
         }),
@@ -649,11 +658,11 @@ export const useStore = create<State>()(
         hydrating = true;
         try {
           set((state) => ({
-            profile: data.profile ? { ...state.profile, ...data.profile } : state.profile,
+            profile: data.profile ? normalizeProfile(data.profile) : state.profile,
             apiKeys: data.apiKeys,
             resumes: data.resumes,
             preferences: data.preferences ? { ...state.preferences, ...data.preferences } : state.preferences,
-            backups: data.backups,
+            backups: data.backups.map((b) => ({ ...b, profile: normalizeProfile(b.profile) })),
             vault: { meta: data.vaultMeta ?? null, unlocked: false },
           }));
         } finally {

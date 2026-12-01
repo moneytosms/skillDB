@@ -15,7 +15,7 @@ const profileSample = {
     summary: 'Engineer',
   },
   experience: [
-    { company: 'Analytical Co', role: 'Engineer', startDate: 'Aug 2024', endDate: 'Present', current: true, description: 'Built things' },
+    { company: 'Analytical Co', role: 'Engineer', startDate: 'Aug 2024', endDate: 'Present', current: true, bullets: ['Built things'] },
   ],
   projects: [{ name: 'Engine', description: 'A machine', technologies: ['TS'], link: '' }],
   education: [

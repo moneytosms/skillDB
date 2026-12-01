@@ -178,7 +178,7 @@ export async function extractProfileFromText(textContext: string, existingProfil
         "startDate": "string (e.g. Aug 2024)",
         "endDate": "string (e.g. Present or Apr 2028)",
         "current": boolean,
-        "description": "string (bullet points concatenated with newlines)"
+        "bullets": ["string (one achievement per item, no leading dash)"]
       }
     ],
     "projects": [

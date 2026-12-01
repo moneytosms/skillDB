@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useStore } from '../store/useStore';
+import { useStore, type Bullet } from '../store/useStore';
+import { textToBullets } from '../lib/profile';
 import { Plus, Trash2, Edit2, Check, X, Calendar, ArrowUp, ArrowDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { MagicImport } from '../components/profile/MagicImport';
@@ -126,10 +127,12 @@ function ExperienceManager() {
   const [form, setForm] = useState({ company: '', role: '', startDate: '', endDate: '', current: false, description: '' });
 
   const handleAdd = () => {
+    const { description, ...rest } = form;
+    const exp = { ...rest, bullets: textToBullets(description) };
     if (editingId) {
-      updateExperience(editingId, form);
+      updateExperience(editingId, exp);
     } else {
-      addExperience(form);
+      addExperience(exp);
     }
     setIsAdding(false);
     setEditingId(null);
@@ -143,7 +146,7 @@ function ExperienceManager() {
       startDate: exp.startDate || '',
       endDate: exp.endDate || '',
       current: exp.current || false,
-      description: exp.description || ''
+      description: (exp.bullets ?? []).map((b: Bullet) => `- ${b.text}`).join('\n')
     });
     setEditingId(exp.id);
     setIsAdding(true);
@@ -206,7 +209,11 @@ function ExperienceManager() {
                   </div>
                 </div>
               </div>
-              <p className="mt-4 text-sm text-foreground whitespace-pre-wrap">{exp.description}</p>
+              {exp.bullets.length > 0 && (
+                <ul className="mt-4 text-sm text-foreground list-disc pl-5 space-y-1">
+                  {exp.bullets.map((b) => <li key={b.id}>{b.text}</li>)}
+                </ul>
+              )}
             </div>
           ))}
           {profile.experience.length === 0 && !isAdding && (

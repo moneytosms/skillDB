@@ -23,7 +23,7 @@ export const extractedProfileSchema = z.object({
       startDate: z.string(),
       endDate: z.string(),
       current: z.boolean(),
-      description: z.string(),
+      bullets: z.array(z.string()),
     }),
   ),
   projects: z.array(
