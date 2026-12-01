@@ -6,7 +6,16 @@ import {cleanupLegacy, migrateV1} from './lib/migrateV1';
 import {useStore} from './store/useStore';
 
 const root = createRoot(document.getElementById('root')!);
-root.render(<div className="p-8 text-sm text-muted-foreground">Loading…</div>);
+root.render(
+  <div className="flex h-screen bg-background" aria-busy="true" aria-label="Loading skillDB">
+    <div className="hidden md:block w-20 border-r border-border bg-card" />
+    <div className="flex-1 p-8 space-y-4 max-w-4xl">
+      <div className="h-8 w-48 rounded-md bg-muted animate-pulse" />
+      <div className="h-4 w-80 rounded-md bg-muted animate-pulse" />
+      <div className="h-40 rounded-xl bg-muted animate-pulse" />
+    </div>
+  </div>,
+);
 
 const boot = async () => {
   try {

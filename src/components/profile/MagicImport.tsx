@@ -97,7 +97,7 @@ export function MagicImport() {
     <div className="p-6">
       <div className="mb-6">
         <h2 className="text-xl font-bold flex items-center gap-2 mb-2">
-          <Sparkles className="text-amber-500" size={20} /> Magic Import
+          <Sparkles className="text-muted-foreground" size={20} /> Magic Import
         </h2>
         <p className="text-sm text-muted-foreground">
           Upload your Resume PDF or LinkedIn Profile PDF, or simply paste the text below. 

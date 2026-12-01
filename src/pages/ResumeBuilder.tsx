@@ -326,7 +326,7 @@ export default function ResumeBuilder() {
     <div className="p-4 md:p-8 max-w-4xl mx-auto h-full flex flex-col">
       <header className="mb-6 shrink-0">
         <h1 className="text-3xl font-bold tracking-tight mb-2 flex items-center gap-2">
-          Resume Builder <Sparkles size={24} className="text-amber-500" />
+          Resume Builder <Sparkles size={24} className="text-muted-foreground" />
         </h1>
         <p className="text-muted-foreground">Paste a job description below. We'll contextualize your profile vault into a targeted, ATS-friendly JSON format rendered as a clean template.</p>
       </header>
