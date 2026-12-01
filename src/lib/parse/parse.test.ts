@@ -196,8 +196,8 @@ describe('parseResumeFile', () => {
     const r = await parseResumeFile(new File(['Jane Doe\njane@example.com'], 'cv.txt', { type: 'text/plain' }));
     expect(r.profile.personalInfo.email).toBe('jane@example.com');
   });
-  it('asks for OCR on images', async () => {
-    await expect(parseResumeFile(new File([new Uint8Array(4)], 'cv.png', { type: 'image/png' }))).rejects.toThrow('Image import needs OCR');
+  it('rejects unsupported file types', async () => {
+    await expect(parseResumeFile(new File([new Uint8Array(4)], 'cv.xyz', { type: 'application/octet-stream' }))).rejects.toThrow('Unsupported file type');
   });
 });
 
