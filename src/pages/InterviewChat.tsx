@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { ChatMessage, chatWithCoach, useAI, aiErrorMessage } from '../lib/ai';
 import { TaskModelSelector } from '../components/ModelSelector';
+import { NeedsModel, useHasModel } from '../components/NeedsModel';
 import { Send, Bot, User, Loader2, Sparkles, Square } from 'lucide-react';
 import { cn } from '../lib/utils';
 import Markdown from 'react-markdown';
@@ -16,6 +17,7 @@ export default function InterviewChat() {
   ]);
   const [input, setInput] = useState('');
   const { run, stop, running: isLoading } = useAI();
+  const hasModel = useHasModel('chat');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -65,6 +67,12 @@ export default function InterviewChat() {
         </div>
       </div>
 
+      {!hasModel ? (
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-background md:border-x md:border-b border-border md:rounded-b-2xl">
+          <NeedsModel task="chat" feature="Interview Coach" />
+        </div>
+      ) : (
+      <>
       <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-background md:border-x border-border space-y-6">
         {messages.map((message, i) => (
           <div
@@ -191,6 +199,8 @@ export default function InterviewChat() {
           AI can make mistakes. Practice your answers carefully.
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

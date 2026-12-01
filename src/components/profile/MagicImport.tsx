@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { extractProfileFromText, useAI, aiErrorMessage } from '../../lib/ai';
+import { NeedsModel, useHasModel } from '../NeedsModel';
 import { Sparkles, Loader2, UploadCloud, FileText, Square } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist/build/pdf.mjs';
 import workerSrc from 'pdfjs-dist/build/pdf.worker.mjs?url';
@@ -14,6 +15,7 @@ export function MagicImport() {
   const [success, setSuccess] = useState(false);
   const { mergeProfileData, profile } = useStore();
   const { run, stop, running } = useAI();
+  const hasModel = useHasModel('extract');
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -144,6 +146,9 @@ export function MagicImport() {
         ></textarea>
       </div>
 
+      {!hasModel ? (
+        <NeedsModel task="extract" feature="Magic Import" />
+      ) : (
       <div className="flex gap-2">
         <button
           onClick={handleExtract}
@@ -166,6 +171,7 @@ export function MagicImport() {
           </button>
         )}
       </div>
+      )}
     </div>
   );
 }

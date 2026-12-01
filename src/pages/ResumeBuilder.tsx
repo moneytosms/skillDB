@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { generateJSONResume, useAI, aiErrorMessage } from '../lib/ai';
 import { TaskModelSelector } from '../components/ModelSelector';
+import { NeedsModel, useHasModel } from '../components/NeedsModel';
 import { Download, Sparkles, Loader2, ArrowLeft, LayoutTemplate, Type, History, Edit2, Save, X, Clock, FileText, Code2, ChevronDown, Check, Info, Square } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ResumeTemplate, TemplateVariant, FontStyle } from '../components/ResumeTemplate';
@@ -14,6 +15,7 @@ export default function ResumeBuilder() {
   const [jobDesc, setJobDesc] = useState('');
   const [customInstructions, setCustomInstructions] = useState('');
   const { run, stop, running: isGenerating } = useAI();
+  const hasModel = useHasModel('tailor');
   const [generatedMd, setGeneratedMd] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -109,6 +111,7 @@ export default function ResumeBuilder() {
                value={regenerationPrompt}
                onChange={(e) => setRegenerationPrompt(e.target.value)}
                onKeyDown={(e) => { if (e.key === 'Enter') { handleGenerate(); } }}
+               disabled={!hasModel}
                className="w-full bg-card border border-input rounded-lg px-4 py-2 text-sm text-foreground outline-none focus-visible:border-ring transition-colors"
              />
           </div>
@@ -184,7 +187,7 @@ export default function ResumeBuilder() {
 
               <button 
                 onClick={handleGenerate}
-                disabled={isGenerating}
+                disabled={isGenerating || !hasModel}
                 className="flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium shrink-0 disabled:opacity-50"
               >
                 {isGenerating ? <><Loader2 size={16} className="animate-spin" /> ...</> : <><Sparkles size={16} /> Regenerate</>}
@@ -364,14 +367,16 @@ export default function ResumeBuilder() {
         >
           Clear
         </button>
-        <TaskModelSelector task="tailor" className="max-w-64" />
-        <button 
+        {hasModel && <TaskModelSelector task="tailor" className="max-w-64" />}
+        {hasModel && (
+        <button
           onClick={handleGenerate}
           disabled={isGenerating || !jobDesc.trim() || profile.experience.length === 0}
           className="bg-primary text-primary-foreground px-8 py-3 rounded-xl hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed transition-colors text-sm font-semibold flex items-center gap-2 shadow-lg shadow-primary/20"
         >
           {isGenerating ? <><Loader2 size={18} className="animate-spin" /> Generating...</> : 'Generate Resume'}
         </button>
+        )}
         {isGenerating && (
           <button
             type="button"
@@ -383,6 +388,12 @@ export default function ResumeBuilder() {
         )}
       </div>
       
+      {!hasModel && (
+        <div className="mt-6">
+          <NeedsModel task="tailor" feature="Resume generation" />
+        </div>
+      )}
+
       {profile.experience.length === 0 && (
          <p className="text-center text-sm text-muted-foreground mt-4">
            You need to add at least one experience entry in your <Link to="/profile" className="underline text-foreground">Vault</Link> first.
