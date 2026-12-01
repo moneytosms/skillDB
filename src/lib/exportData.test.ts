@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildExport, parseImport, DEFAULT_GROUPS, type ExportState } from './exportData';
+import { buildExport, decryptApiKeys, encryptApiKeys, maskApiKeys, parseImport, DEFAULT_GROUPS, type ExportState } from './exportData';
+import { WrongPassphraseError } from './vault';
 import { DEFAULT_PREFERENCES, emptyApiKeys } from '../store/useStore';
 
 const SECRET = 'sk-test-SECRET-123';
@@ -83,5 +84,34 @@ describe('parseImport', () => {
     expect(() => parseImport({ foo: 'bar' })).toThrow('Not a skillDB export');
     expect(() => parseImport({ format: 'skilldb', version: 2, data: {} })).toThrow('Not a skillDB export');
     expect(() => parseImport({ profile: 'not-an-object' })).toThrow('Not a skillDB export');
+  });
+});
+
+describe('encrypted API key export', () => {
+  const ITER = 1000;
+
+  it('round-trips keys through an encrypted export without plaintext', async () => {
+    const blob = await encryptApiKeys(state.apiKeys, 'export pass', ITER);
+    const file = buildExport(state, [...DEFAULT_GROUPS, 'apiKeys'], new Date('2026-02-01T00:00:00.000Z'), blob);
+    const text = JSON.stringify(file);
+    expect(text).not.toContain(SECRET);
+    expect(file.data.apiKeys).toBeUndefined();
+
+    const parsed = parseImport(JSON.parse(text));
+    expect(parsed.apiKeys).toBeUndefined();
+    expect(parsed.apiKeysEncrypted).toBeDefined();
+    const keys = await decryptApiKeys(parsed.apiKeysEncrypted!, 'export pass');
+    expect(keys).toEqual(state.apiKeys);
+  });
+
+  it('fails cleanly with a wrong passphrase', async () => {
+    const blob = await encryptApiKeys(state.apiKeys, 'export pass', ITER);
+    await expect(decryptApiKeys(blob, 'wrong pass')).rejects.toBeInstanceOf(WrongPassphraseError);
+  });
+
+  it('masks keys to provider, label and last 4 characters', () => {
+    const masked = maskApiKeys(state.apiKeys);
+    expect(masked).toEqual([{ provider: 'Google Gemini', label: 'Key 1', last4: '-123' }]);
+    expect(JSON.stringify(masked)).not.toContain(SECRET);
   });
 });

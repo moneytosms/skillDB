@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore, whenPersisted } from '../store/useStore';
 import { apiKeysToRows, db, loadAll, MAX_BACKUPS, rowsToApiKeys } from './db';
+import { setSessionKey, WrongPassphraseError } from './vault';
+import { parseKeys } from './ai/rotation';
 
 const initial = useStore.getState();
 
@@ -87,5 +89,71 @@ describe('store write-through', () => {
     await whenPersisted();
     expect(await db.backups.count()).toBe(0);
     expect((await loadAll()).profile?.personalInfo.name).toBe('before');
+  });
+});
+
+describe('vault lock', () => {
+  const ITER = 1000;
+  const SECRET = 'sk-plain-SECRET-9876';
+
+  const rowsText = async () => JSON.stringify(await db.keys.toArray());
+
+  it('stores only ciphertext in Dexie while the vault is on', async () => {
+    useStore.getState().updateApiKeys({ openai: [{ id: 'k', name: 'K', key: SECRET }] });
+    await whenPersisted();
+    expect(await rowsText()).toContain(SECRET);
+
+    await useStore.getState().enableVault('passphrase', ITER);
+    await whenPersisted();
+    const rows = await db.keys.toArray();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].key.startsWith('enc:v1:')).toBe(true);
+    expect(await rowsText()).not.toContain(SECRET);
+    expect(await db.settings.get('vault')).toBeDefined();
+
+    // edits while unlocked are sealed too
+    useStore.getState().updateApiKeys({ groq: [{ id: 'g', name: 'G', key: 'gsk-OTHER-5555' }] });
+    await whenPersisted();
+    expect(await rowsText()).not.toContain('gsk-OTHER');
+
+    await useStore.getState().lockVault();
+    await whenPersisted();
+    expect(await rowsText()).not.toContain(SECRET);
+  });
+
+  it('locks again after a reload and unlocks with the passphrase', async () => {
+    useStore.getState().updateApiKeys({ openai: [{ id: 'k', name: 'K', key: SECRET }] });
+    await useStore.getState().enableVault('passphrase', ITER);
+    await whenPersisted();
+
+    setSessionKey(null);
+    await useStore.getState().hydrate();
+    const s = useStore.getState();
+    expect(s.vault.unlocked).toBe(false);
+    expect(parseKeys(s.apiKeys.openai)).toEqual([]);
+
+    s.updateApiKeys({ openai: [{ id: 'x', name: 'X', key: 'sk-new' }] });
+    expect(JSON.stringify(useStore.getState().apiKeys)).not.toContain('sk-new');
+
+    await expect(s.unlockVault('wrong')).rejects.toBeInstanceOf(WrongPassphraseError);
+    await useStore.getState().unlockVault('passphrase');
+    expect(parseKeys(useStore.getState().apiKeys.openai).map((k) => k.key)).toEqual([SECRET]);
+    await whenPersisted();
+    expect(await rowsText()).not.toContain(SECRET);
+  });
+
+  it('changes the passphrase and turns the vault off', async () => {
+    useStore.getState().updateApiKeys({ openai: [{ id: 'k', name: 'K', key: SECRET }] });
+    await useStore.getState().enableVault('passphrase', ITER);
+    await useStore.getState().changeVaultPassphrase('passphrase', 'new passphrase');
+    await whenPersisted();
+    expect(await rowsText()).not.toContain(SECRET);
+
+    await useStore.getState().lockVault();
+    await expect(useStore.getState().disableVault('passphrase')).rejects.toBeInstanceOf(WrongPassphraseError);
+    await useStore.getState().disableVault('new passphrase');
+    await whenPersisted();
+    expect(await rowsText()).toContain(SECRET);
+    expect(await db.settings.get('vault')).toBeUndefined();
   });
 });

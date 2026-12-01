@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Download, HardDrive, Upload } from 'lucide-react';
+import { AlertTriangle, Download, HardDrive, Loader2, Lock, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { useStore } from '../../store/useStore';
-import { parseImport, type ImportPayload } from '../../lib/exportData';
+import { ensureVaultUnlocked, useStore, type ApiKeys } from '../../store/useStore';
+import { decryptApiKeys, maskApiKeys, parseImport, type ImportPayload } from '../../lib/exportData';
+import { WrongPassphraseError } from '../../lib/vault';
 import {
   chooseBackupFolder,
   getSetting,
@@ -13,6 +14,7 @@ import {
 } from '../../lib/storageGuard';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ExportDialog } from '../../components/ExportDialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { SectionHeader } from './SectionHeader';
 
 const formatBytes = (n: number) =>
@@ -160,10 +162,241 @@ function StorageUsage() {
   );
 }
 
+const MIN_PASSPHRASE = 8;
+const inputClass = 'w-full px-3 py-2 text-sm';
+const secondaryButton = 'bg-secondary border border-border px-3 py-1.5 rounded-md hover:bg-accent text-sm font-medium shadow-sm disabled:opacity-50';
+const primaryButton =
+  'flex items-center justify-center gap-2 bg-primary text-primary-foreground px-3 py-1.5 rounded-md hover:bg-primary/90 text-sm font-medium shadow-sm disabled:opacity-50';
+
+const passphraseError = (err: unknown) => (err instanceof WrongPassphraseError ? 'Wrong passphrase. Try again.' : 'Something went wrong. Try again.');
+
+type VaultMode = 'idle' | 'enable' | 'change' | 'disable';
+
+function VaultLock() {
+  const vault = useStore((s) => s.vault);
+  const { enableVault, lockVault, changeVaultPassphrase, disableVault } = useStore.getState();
+  const [mode, setMode] = useState<VaultMode>('idle');
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const enabled = !!vault.meta;
+  const needsNew = mode === 'enable' || mode === 'change';
+  const needsCurrent = mode === 'change' || mode === 'disable';
+  const validation = needsNew
+    ? next.length < MIN_PASSPHRASE
+      ? `Use at least ${MIN_PASSPHRASE} characters.`
+      : next !== confirm
+        ? 'The passphrases do not match.'
+        : ''
+    : '';
+  const canSubmit = !busy && !validation && (!needsCurrent || current.length > 0);
+
+  const open = (m: VaultMode) => {
+    setMode(m);
+    setCurrent('');
+    setNext('');
+    setConfirm('');
+    setError('');
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (mode === 'enable') {
+        await enableVault(next);
+        toast.success('Vault lock is on. Your API keys are encrypted.');
+      } else if (mode === 'change') {
+        await changeVaultPassphrase(current, next);
+        toast.success('Passphrase changed.');
+      } else if (mode === 'disable') {
+        await disableVault(current);
+        toast.success('Vault lock is off.');
+      }
+      open('idle');
+    } catch (err) {
+      setError(passphraseError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const lockNow = async () => {
+    await lockVault();
+    toast.success('Vault locked.');
+  };
+
+  return (
+    <section aria-labelledby="vault-h" className="bg-card border border-border rounded-xl p-6 shadow-sm flex flex-col gap-4">
+      <div>
+        <h3 id="vault-h" className="font-medium flex items-center gap-2"><Lock size={18} className="text-muted-foreground" /> Vault lock</h3>
+        <p className="text-sm text-muted-foreground mt-1">
+          Encrypts your API keys in this browser with a passphrase. You enter it once per session before using AI features. Turning it on encrypts the keys you already have.
+        </p>
+        <p className="text-sm text-muted-foreground mt-1">
+          This protects keys at rest only. It does not protect against malicious browser extensions or scripts injected into the page (XSS). A forgotten passphrase cannot be recovered: you would have to enter your keys again.
+        </p>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+        <span className="font-medium">
+          Status: {!enabled ? 'Off' : vault.unlocked ? 'On, unlocked for this session' : 'On, locked'}
+        </span>
+        {mode === 'idle' && (
+          <div className="flex flex-wrap items-center gap-2">
+            {!enabled && <button onClick={() => open('enable')} className={secondaryButton}>Turn on</button>}
+            {enabled && vault.unlocked && <button onClick={lockNow} className={secondaryButton}>Lock now</button>}
+            {enabled && !vault.unlocked && <button onClick={() => void ensureVaultUnlocked()} className={secondaryButton}>Unlock</button>}
+            {enabled && <button onClick={() => open('change')} className={secondaryButton}>Change passphrase</button>}
+            {enabled && <button onClick={() => open('disable')} className={secondaryButton}>Turn off</button>}
+          </div>
+        )}
+      </div>
+
+      {mode !== 'idle' && (
+        <form onSubmit={submit} className="grid gap-3 border-t border-border pt-4">
+          {needsCurrent && (
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">Current passphrase</span>
+              <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" className={inputClass} />
+            </label>
+          )}
+          {needsNew && (
+            <>
+              <label className="grid gap-1 text-sm">
+                <span className="font-medium">New passphrase</span>
+                <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" className={inputClass} />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className="font-medium">Confirm passphrase</span>
+                <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" className={inputClass} />
+              </label>
+              {next.length > 0 && validation && <p className="text-sm text-muted-foreground">{validation}</p>}
+            </>
+          )}
+          {mode === 'disable' && <p className="text-sm text-muted-foreground">Your API keys will be stored without encryption again.</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" onClick={() => open('idle')} disabled={busy} className={secondaryButton}>Cancel</button>
+            <button type="submit" disabled={!canSubmit} className={primaryButton}>
+              {busy && <Loader2 size={16} className="animate-spin" />}
+              {mode === 'enable' ? 'Turn on' : mode === 'change' ? 'Change passphrase' : 'Turn off'}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+type KeyImportStep = { payload: ImportPayload; stage: 'passphrase' } | { payload: ImportPayload; stage: 'review'; keys: ApiKeys };
+
+/** Decrypts the keys in an export, shows them masked, and lets the user import or skip them. */
+function KeyImportDialog({ step, onStep, onDone }: { step: KeyImportStep | null; onStep: (s: KeyImportStep) => void; onDone: (payload: ImportPayload) => void }) {
+  const [passphrase, setPassphrase] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setPassphrase('');
+    setError('');
+  }, [step?.payload]);
+
+  if (!step) return null;
+  const { apiKeysEncrypted, apiKeys: _plain, ...rest } = step.payload;
+
+  const skip = () => onDone(rest);
+
+  const decrypt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passphrase || busy || !apiKeysEncrypted) return;
+    setBusy(true);
+    setError('');
+    try {
+      const keys = await decryptApiKeys(apiKeysEncrypted, passphrase);
+      onStep({ payload: step.payload, stage: 'review', keys });
+    } catch (err) {
+      setError(err instanceof WrongPassphraseError ? 'Wrong passphrase. Try again, or skip the keys and import the rest.' : 'Could not read the encrypted keys. Skip them to import the rest.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const importKeys = async () => {
+    if (step.stage !== 'review') return;
+    if (!(await ensureVaultUnlocked())) {
+      setError('Unlock the vault to import keys, or skip them.');
+      return;
+    }
+    onDone({ ...rest, apiKeys: step.keys });
+  };
+
+  const masked = step.stage === 'review' ? maskApiKeys(step.keys) : [];
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && skip()}>
+      <DialogContent className="sm:max-w-md">
+        {step.stage === 'passphrase' ? (
+          <form onSubmit={decrypt} className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>Encrypted API keys</DialogTitle>
+              <DialogDescription>This export contains API keys encrypted with a passphrase. Enter it to review them, or skip the keys.</DialogDescription>
+            </DialogHeader>
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">Export passphrase</span>
+              <input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="off" autoFocus className={inputClass} />
+            </label>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <DialogFooter>
+              <button type="button" onClick={skip} disabled={busy} className={secondaryButton}>Skip keys</button>
+              <button type="submit" disabled={!passphrase || busy} className={primaryButton}>
+                {busy && <Loader2 size={16} className="animate-spin" />} Decrypt
+              </button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <div className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>Import these API keys?</DialogTitle>
+              <DialogDescription>Importing replaces the API keys saved in this browser.</DialogDescription>
+            </DialogHeader>
+            {masked.length === 0 ? (
+              <p className="text-sm text-muted-foreground">The export contains no API keys.</p>
+            ) : (
+              <ul className="grid gap-2 max-h-64 overflow-y-auto">
+                {masked.map((k, i) => (
+                  <li key={i} className="flex items-center justify-between gap-3 border border-border rounded-lg px-3 py-2 text-sm">
+                    <span className="min-w-0">
+                      <span className="font-medium">{k.provider}</span>
+                      <span className="text-muted-foreground"> {k.label}</span>
+                    </span>
+                    <span className="font-mono text-muted-foreground shrink-0">ending in {k.last4}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <DialogFooter>
+              <button type="button" onClick={skip} className={secondaryButton}>Skip keys</button>
+              <button type="button" onClick={importKeys} disabled={masked.length === 0} className={primaryButton}>Import keys</button>
+            </DialogFooter>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function DataPrivacy() {
   const { importData, resetStore, backups } = useStore();
   const [showExport, setShowExport] = useState(false);
   const [pendingImport, setPendingImport] = useState<ImportPayload | null>(null);
+  const [keyImport, setKeyImport] = useState<KeyImportStep | null>(null);
   const [pendingRestoreId, setPendingRestoreId] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -175,7 +408,9 @@ export default function DataPrivacy() {
     reader.onload = (e) => {
       try {
         const json = JSON.parse(e.target?.result as string);
-        setPendingImport(parseImport(json));
+        const payload = parseImport(json);
+        if (payload.apiKeysEncrypted) setKeyImport({ payload, stage: 'passphrase' });
+        else setPendingImport(payload);
       } catch (err) {
         toast.error('Invalid JSON file.');
       }
@@ -206,6 +441,8 @@ export default function DataPrivacy() {
           <h3 id="storage-h" className="font-medium mb-4 flex items-center gap-2"><HardDrive size={18} className="text-muted-foreground" /> Storage</h3>
           <StorageUsage />
         </section>
+
+        <VaultLock />
 
         <section aria-labelledby="transfer-h">
           <h3 id="transfer-h" className="font-medium mb-3">Export and import</h3>
@@ -276,6 +513,15 @@ export default function DataPrivacy() {
       </div>
 
       {showExport && <ExportDialog onClose={() => setShowExport(false)} />}
+
+      <KeyImportDialog
+        step={keyImport}
+        onStep={setKeyImport}
+        onDone={(payload) => {
+          setKeyImport(null);
+          setPendingImport(payload);
+        }}
+      />
 
       <ConfirmDialog
         open={pendingImport !== null}

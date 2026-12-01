@@ -7,6 +7,7 @@ import { NAV_ITEMS } from '../../lib/nav';
 import { useStore } from '../../store/useStore';
 import { ExportDialog } from '../ExportDialog';
 import { StorageGuardBanner } from '../StorageGuardBanner';
+import { VaultUnlockDialog } from '../VaultUnlockDialog';
 import { CommandPalette } from './CommandPalette';
 import { ShortcutsDialog } from './ShortcutsDialog';
 
@@ -169,6 +170,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
+      <VaultUnlockDialog />
     </div>
   );
 }

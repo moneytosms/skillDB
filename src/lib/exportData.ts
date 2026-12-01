@@ -1,4 +1,6 @@
 import type { AppPreferences, ApiKeys, GeneratedResume, ProfileData } from '../store/useStore';
+import { decryptBlob, encryptBlob, VAULT_ITERATIONS, type EncryptedBlob } from './vault';
+import { PROVIDER_IDS, PROVIDERS } from './ai/providers';
 
 export type ExportGroup = 'profile' | 'resumes' | 'preferences' | 'apiKeys';
 
@@ -16,14 +18,45 @@ export type ImportPayload = {
   resumes?: GeneratedResume[];
   preferences?: AppPreferences;
   apiKeys?: ApiKeys;
+  apiKeysEncrypted?: EncryptedBlob;
 };
 
-export function buildExport(state: ExportState, groups: ExportGroup[], now: Date = new Date()) {
-  const data: Partial<ExportState> = {};
+/** Encrypts keys with a passphrase for export, independent of the vault passphrase. */
+export const encryptApiKeys = (apiKeys: ApiKeys, passphrase: string, iterations = VAULT_ITERATIONS) =>
+  encryptBlob(passphrase, JSON.stringify(apiKeys), iterations);
+
+/** Throws WrongPassphraseError on a wrong passphrase. */
+export const decryptApiKeys = async (blob: EncryptedBlob, passphrase: string): Promise<ApiKeys> =>
+  JSON.parse(await decryptBlob(blob, passphrase)) as ApiKeys;
+
+export type MaskedKey = { provider: string; label: string; last4: string };
+
+/** Provider name, label and last 4 characters only, for reviewing imported keys. */
+export function maskApiKeys(apiKeys: Partial<ApiKeys>): MaskedKey[] {
+  const masked: MaskedKey[] = [];
+  for (const id of PROVIDER_IDS) {
+    const value = apiKeys[id];
+    const items =
+      typeof value === 'string'
+        ? value.split(',').map((key) => ({ name: 'Legacy Key', key: key.trim() }))
+        : Array.isArray(value)
+          ? value
+          : [];
+    for (const item of items) {
+      if (item.key) masked.push({ provider: PROVIDERS[id].name, label: item.name, last4: item.key.slice(-4) });
+    }
+  }
+  return masked;
+}
+
+/** With `apiKeysEncrypted` given, plaintext keys are never written, whatever the groups say. */
+export function buildExport(state: ExportState, groups: ExportGroup[], now: Date = new Date(), apiKeysEncrypted?: EncryptedBlob) {
+  const data: Partial<ExportState> & { apiKeysEncrypted?: EncryptedBlob } = {};
   if (groups.includes('profile')) data.profile = state.profile;
   if (groups.includes('resumes')) data.resumes = state.resumes;
   if (groups.includes('preferences')) data.preferences = state.preferences;
-  if (groups.includes('apiKeys')) data.apiKeys = state.apiKeys;
+  if (apiKeysEncrypted) data.apiKeysEncrypted = apiKeysEncrypted;
+  else if (groups.includes('apiKeys')) data.apiKeys = state.apiKeys;
 
   return {
     format: 'skilldb' as const,
@@ -48,5 +81,6 @@ export function parseImport(json: unknown): ImportPayload {
   if (source.resumes !== undefined) result.resumes = source.resumes as GeneratedResume[];
   if (source.preferences !== undefined) result.preferences = source.preferences as AppPreferences;
   if (source.apiKeys !== undefined) result.apiKeys = source.apiKeys as ApiKeys;
+  if (isObject(source.apiKeysEncrypted)) result.apiKeysEncrypted = source.apiKeysEncrypted as EncryptedBlob;
   return result;
 }
