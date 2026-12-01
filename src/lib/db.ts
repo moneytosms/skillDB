@@ -11,6 +11,7 @@ import type {
   ProfileData,
 } from '../store/useStore';
 import { isEncrypted, sealKey, type VaultMeta } from './vault';
+import type { Thread } from './chat/threads';
 
 export { PROVIDER_IDS, type ProviderId };
 
@@ -37,6 +38,7 @@ export class SkillDB extends Dexie {
   settings!: Table<SettingRow, string>;
   backups!: Table<ProfileBackup, string>;
   files!: Table<{ id: string; pdf: Uint8Array; createdAt: string }, string>;
+  threads!: Table<Thread, string>;
 
   constructor() {
     super('skilldb');
@@ -49,6 +51,9 @@ export class SkillDB extends Dexie {
     });
     this.version(2).stores({
       files: 'id',
+    });
+    this.version(3).stores({
+      threads: 'id, updatedAt',
     });
   }
 }

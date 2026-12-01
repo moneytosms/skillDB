@@ -132,6 +132,7 @@ export type AppPreferences = {
   displayName: string;
   pageSize: 'A4' | 'Letter';
   dateFormat: 'MMM yyyy' | 'MM/yyyy' | 'yyyy-MM';
+  prompts?: Partial<Record<string, string>>; // user overrides keyed by PromptId (src/lib/ai/prompts.ts)
 };
 
 export const DEFAULT_PREFERENCES: AppPreferences = {

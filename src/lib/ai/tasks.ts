@@ -26,7 +26,7 @@ export type ChatMessage = {
 };
 
 /** Runs `call` down the task's model chain, rotating keys within each provider. */
-function runTask<T>(
+export function runTask<T>(
   task: Task,
   call: (ctx: { provider: ProviderName; model: string; apiKey: string; keyId: string; baseURL: string; temperature?: number; maxTokens?: number; budget?: number }) => Promise<T>,
 ): Promise<T> {

@@ -1,0 +1,51 @@
+import { tool, type InferUITools, type UIMessage } from 'ai';
+import { z } from 'zod';
+
+/**
+ * Tools the Coach may call to PROPOSE vault edits. None has `execute`: the agent loop stops on a
+ * call, the UI shows it as a diff card, and only the user's Apply writes to the store
+ * (src/lib/chat/applyTool.ts), then answers with addToolOutput.
+ */
+export const coachTools = {
+  addProject: tool({
+    description: 'Propose adding a project to the user\'s vault.',
+    inputSchema: z.object({
+      name: z.string(),
+      description: z.string(),
+      technologies: z.array(z.string()).default([]),
+      link: z.string().optional(),
+    }),
+  }),
+  updateBullet: tool({
+    description: 'Propose rewording one existing experience bullet. Use ids from the attached profile.',
+    inputSchema: z.object({
+      experienceId: z.string(),
+      bulletId: z.string(),
+      text: z.string(),
+    }),
+  }),
+  addExperience: tool({
+    description: 'Propose adding a role (job or internship) to the vault.',
+    inputSchema: z.object({
+      company: z.string(),
+      role: z.string(),
+      startDate: z.string().describe('e.g. "Jan 2022"'),
+      endDate: z.string().describe('empty when current'),
+      current: z.boolean(),
+      bullets: z.array(z.string()).default([]),
+    }),
+  }),
+  addSkill: tool({
+    description: 'Propose adding skills to a category (created if missing).',
+    inputSchema: z.object({
+      category: z.string(),
+      items: z.array(z.string()).min(1),
+    }),
+  }),
+};
+
+export type CoachToolName = keyof typeof coachTools;
+export type CoachToolInput<N extends CoachToolName> = z.infer<(typeof coachTools)[N]['inputSchema']>;
+/** Tool output sent back to the model after the user decides. */
+export type CoachToolOutput = { status: 'applied' | 'discarded' };
+export type CoachUIMessage = UIMessage<unknown, never, InferUITools<typeof coachTools>>;
