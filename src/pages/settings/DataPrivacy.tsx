@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Download, HardDrive, Loader2, Lock, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { ensureVaultUnlocked, useStore, type ApiKeys } from '../../store/useStore';
-import { decryptApiKeys, maskApiKeys, parseImport, type ImportPayload } from '../../lib/exportData';
+import { ensureVaultUnlocked, useStore, type ProfileData } from '../../store/useStore';
+import { decryptApiKeys, detectImportText, type ImportPayload } from '../../lib/exportData';
 import { WrongPassphraseError } from '../../lib/vault';
 import {
   chooseBackupFolder,
@@ -14,6 +14,7 @@ import {
 } from '../../lib/storageGuard';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ExportDialog } from '../../components/ExportDialog';
+import { ImportReview } from '../../components/ImportReview';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { SectionHeader } from './SectionHeader';
 
@@ -294,10 +295,8 @@ function VaultLock() {
   );
 }
 
-type KeyImportStep = { payload: ImportPayload; stage: 'passphrase' } | { payload: ImportPayload; stage: 'review'; keys: ApiKeys };
-
-/** Decrypts the keys in an export, shows them masked, and lets the user import or skip them. */
-function KeyImportDialog({ step, onStep, onDone }: { step: KeyImportStep | null; onStep: (s: KeyImportStep) => void; onDone: (payload: ImportPayload) => void }) {
+/** Decrypts the keys in an export, or skips them; the keys are then reviewed in ImportReview. */
+function KeyImportDialog({ payload, onDone }: { payload: ImportPayload | null; onDone: (payload: ImportPayload) => void }) {
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -305,10 +304,10 @@ function KeyImportDialog({ step, onStep, onDone }: { step: KeyImportStep | null;
   useEffect(() => {
     setPassphrase('');
     setError('');
-  }, [step?.payload]);
+  }, [payload]);
 
-  if (!step) return null;
-  const { apiKeysEncrypted, apiKeys: _plain, ...rest } = step.payload;
+  if (!payload) return null;
+  const { apiKeysEncrypted, apiKeys: _plain, ...rest } = payload;
 
   const skip = () => onDone(rest);
 
@@ -319,7 +318,7 @@ function KeyImportDialog({ step, onStep, onDone }: { step: KeyImportStep | null;
     setError('');
     try {
       const keys = await decryptApiKeys(apiKeysEncrypted, passphrase);
-      onStep({ payload: step.payload, stage: 'review', keys });
+      onDone({ ...rest, apiKeys: keys });
     } catch (err) {
       setError(err instanceof WrongPassphraseError ? 'Wrong passphrase. Try again, or skip the keys and import the rest.' : 'Could not read the encrypted keys. Skip them to import the rest.');
     } finally {
@@ -327,76 +326,43 @@ function KeyImportDialog({ step, onStep, onDone }: { step: KeyImportStep | null;
     }
   };
 
-  const importKeys = async () => {
-    if (step.stage !== 'review') return;
-    if (!(await ensureVaultUnlocked())) {
-      setError('Unlock the vault to import keys, or skip them.');
-      return;
-    }
-    onDone({ ...rest, apiKeys: step.keys });
-  };
-
-  const masked = step.stage === 'review' ? maskApiKeys(step.keys) : [];
-
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && skip()}>
       <DialogContent className="sm:max-w-md">
-        {step.stage === 'passphrase' ? (
-          <form onSubmit={decrypt} className="grid gap-4">
-            <DialogHeader>
-              <DialogTitle>Encrypted API keys</DialogTitle>
-              <DialogDescription>This export contains API keys encrypted with a passphrase. Enter it to review them, or skip the keys.</DialogDescription>
-            </DialogHeader>
-            <label className="grid gap-1 text-sm">
-              <span className="font-medium">Export passphrase</span>
-              <input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="off" autoFocus className={inputClass} />
-            </label>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <DialogFooter>
-              <button type="button" onClick={skip} disabled={busy} className={secondaryButton}>Skip keys</button>
-              <button type="submit" disabled={!passphrase || busy} className={primaryButton}>
-                {busy && <Loader2 size={16} className="animate-spin" />} Decrypt
-              </button>
-            </DialogFooter>
-          </form>
-        ) : (
-          <div className="grid gap-4">
-            <DialogHeader>
-              <DialogTitle>Import these API keys?</DialogTitle>
-              <DialogDescription>Importing replaces the API keys saved in this browser.</DialogDescription>
-            </DialogHeader>
-            {masked.length === 0 ? (
-              <p className="text-sm text-muted-foreground">The export contains no API keys.</p>
-            ) : (
-              <ul className="grid gap-2 max-h-64 overflow-y-auto">
-                {masked.map((k, i) => (
-                  <li key={i} className="flex items-center justify-between gap-3 border border-border rounded-lg px-3 py-2 text-sm">
-                    <span className="min-w-0">
-                      <span className="font-medium">{k.provider}</span>
-                      <span className="text-muted-foreground"> {k.label}</span>
-                    </span>
-                    <span className="font-mono text-muted-foreground shrink-0">ending in {k.last4}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <DialogFooter>
-              <button type="button" onClick={skip} className={secondaryButton}>Skip keys</button>
-              <button type="button" onClick={importKeys} disabled={masked.length === 0} className={primaryButton}>Import keys</button>
-            </DialogFooter>
-          </div>
-        )}
+        <form onSubmit={decrypt} className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>Encrypted API keys</DialogTitle>
+            <DialogDescription>This export contains API keys encrypted with a passphrase. Enter it to review them, or skip the keys.</DialogDescription>
+          </DialogHeader>
+          <label className="grid gap-1 text-sm">
+            <span className="font-medium">Export passphrase</span>
+            <input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="off" autoFocus className={inputClass} />
+          </label>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <DialogFooter>
+            <button type="button" onClick={skip} disabled={busy} className={secondaryButton}>Skip keys</button>
+            <button type="submit" disabled={!passphrase || busy} className={primaryButton}>
+              {busy && <Loader2 size={16} className="animate-spin" />} Decrypt
+            </button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
 }
 
+const extrasNote = (payload: ImportPayload) => {
+  const parts: string[] = [];
+  if (payload.resumes?.length) parts.push(`${payload.resumes.length} resume${payload.resumes.length === 1 ? '' : 's'} (added, or updated by id; none are deleted)`);
+  if (payload.preferences) parts.push('preferences');
+  return parts.length ? `The file also brings in ${parts.join(' and ')}.` : undefined;
+};
+
 export default function DataPrivacy() {
-  const { importData, resetStore, backups } = useStore();
+  const { applyImportResult, resetStore, backups, profile } = useStore();
   const [showExport, setShowExport] = useState(false);
   const [pendingImport, setPendingImport] = useState<ImportPayload | null>(null);
-  const [keyImport, setKeyImport] = useState<KeyImportStep | null>(null);
+  const [keyImport, setKeyImport] = useState<ImportPayload | null>(null);
   const [pendingRestoreId, setPendingRestoreId] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -406,24 +372,35 @@ export default function DataPrivacy() {
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      try {
-        const json = JSON.parse(e.target?.result as string);
-        const payload = parseImport(json);
-        if (payload.apiKeysEncrypted) setKeyImport({ payload, stage: 'passphrase' });
-        else setPendingImport(payload);
-      } catch (err) {
-        toast.error('Invalid JSON file.');
+      const detected = detectImportText(String(e.target?.result ?? ''));
+      if (detected.kind === 'invalid') {
+        toast.error(detected.error);
+        return;
       }
+      const { payload } = detected;
+      if (payload.apiKeysEncrypted) setKeyImport(payload);
+      else setPendingImport(payload);
     };
+    reader.onerror = () => toast.error('Could not read the file.');
     reader.readAsText(file);
     event.target.value = '';
   };
 
-  const confirmImport = () => {
+  const confirmImport = async (next: ProfileData, importKeys: boolean) => {
     if (!pendingImport) return;
-    importData(pendingImport);
+    if (importKeys && !(await ensureVaultUnlocked())) {
+      toast.error('Unlock the vault to import keys');
+      return;
+    }
+    const backupId = applyImportResult(next, {
+      resumes: pendingImport.resumes,
+      preferences: pendingImport.preferences,
+      apiKeys: importKeys ? pendingImport.apiKeys : undefined,
+    });
     setPendingImport(null);
-    toast.success('Data imported successfully!');
+    toast.success('Imported. A snapshot was saved.', {
+      action: { label: 'Undo', onClick: () => useStore.getState().restoreBackup(backupId) },
+    });
   };
 
   const handleReset = () => {
@@ -454,7 +431,7 @@ export default function DataPrivacy() {
               </button>
             </div>
             <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">Restore from a skillDB export. You will be asked before anything is overwritten.</p>
+              <p className="text-sm text-muted-foreground">Import a skillDB export or a JSON Resume file. You review the changes before anything is saved.</p>
               <label className="mt-auto flex items-center justify-center gap-2 bg-secondary border border-border px-4 py-2 rounded-md hover:bg-accent text-sm font-medium shadow-sm cursor-pointer focus-within:ring-2 focus-within:ring-ring">
                 <Upload size={16} /> Import data
                 <input type="file" accept=".json" className="sr-only" onChange={handleImport} />
@@ -465,11 +442,11 @@ export default function DataPrivacy() {
 
         <section aria-labelledby="backups-h">
           <h3 id="backups-h" className="font-medium mb-1">Backups</h3>
-          <p className="text-sm text-muted-foreground mb-3">A snapshot of your vault is saved before every Magic Import. The last 10 are kept.</p>
+          <p className="text-sm text-muted-foreground mb-3">A snapshot of your vault is saved before every import. The last 10 are kept.</p>
         <BackupSchedule />
         <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex flex-col items-start gap-2">
           {!(backups?.length > 0) ? (
-            <p className="text-sm text-muted-foreground p-2">No backups yet. One is created automatically the first time you use Magic Import.</p>
+            <p className="text-sm text-muted-foreground p-2">No backups yet. One is created automatically the first time you import data.</p>
           ) : (
              <div className="w-full flex flex-col gap-2">
                 {backups?.map(backup => (
@@ -515,23 +492,23 @@ export default function DataPrivacy() {
       {showExport && <ExportDialog onClose={() => setShowExport(false)} />}
 
       <KeyImportDialog
-        step={keyImport}
-        onStep={setKeyImport}
+        payload={keyImport}
         onDone={(payload) => {
           setKeyImport(null);
           setPendingImport(payload);
         }}
       />
 
-      <ConfirmDialog
-        open={pendingImport !== null}
-        title="Overwrite your data?"
-        message="Importing will replace your current data. This cannot be undone."
-        confirmLabel="Overwrite"
-        destructive
-        onConfirm={confirmImport}
-        onCancel={() => setPendingImport(null)}
-      />
+      {pendingImport && (
+        <ImportReview
+          current={profile}
+          incoming={pendingImport.profile ?? profile}
+          apiKeys={pendingImport.apiKeys}
+          extrasNote={extrasNote(pendingImport)}
+          onApply={confirmImport}
+          onCancel={() => setPendingImport(null)}
+        />
+      )}
 
       <ConfirmDialog
         open={pendingRestoreId !== null}

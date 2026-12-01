@@ -1,6 +1,9 @@
 import type { AppPreferences, ApiKeys, GeneratedResume, ProfileData } from '../store/useStore';
 import { decryptBlob, encryptBlob, VAULT_ITERATIONS, type EncryptedBlob } from './vault';
 import { PROVIDER_IDS, PROVIDERS } from './ai/providers';
+import { z } from 'zod';
+import { normalizeProfile } from './profile';
+import { fromJsonResume, isJsonResume } from './jsonResume';
 
 export type ExportGroup = 'profile' | 'resumes' | 'preferences' | 'apiKeys';
 
@@ -66,21 +69,67 @@ export function buildExport(state: ExportState, groups: ExportGroup[], now: Date
   };
 }
 
+const looseList = z.array(z.unknown()).optional();
+
+const profileSchema = z.looseObject({
+  personalInfo: z.looseObject({}).optional(),
+  experience: looseList,
+  projects: looseList,
+  education: looseList,
+  skills: looseList,
+  miscellaneous: looseList,
+});
+
+const dataSchema = z.looseObject({
+  profile: profileSchema,
+  resumes: z.array(z.looseObject({ id: z.string() })).optional(),
+  preferences: z.looseObject({}).optional(),
+  apiKeys: z.looseObject({}).optional(),
+  apiKeysEncrypted: z.looseObject({}).optional(),
+});
+
+export type DetectedImport =
+  | { kind: 'skilldb'; payload: ImportPayload }
+  | { kind: 'json-resume'; payload: ImportPayload }
+  | { kind: 'invalid'; error: string };
+
+const NOT_RECOGNISED = 'This JSON is not a skillDB export or JSON Resume';
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export function parseImport(json: unknown): ImportPayload {
-  if (!isObject(json)) throw new Error('Not a skillDB export');
+/** skillDB v2 (`format: 'skilldb'`), v1 (plain object with `profile`) or JSON Resume. The profile is always normalized. */
+export function detectImport(json: unknown): DetectedImport {
+  if (!isObject(json)) return { kind: 'invalid', error: NOT_RECOGNISED };
 
-  // v2 wraps the payload in `data`; v1 is the plain object.
-  const source = json.format === 'skilldb' && isObject(json.data) ? json.data : json;
+  if (json.format === 'skilldb') {
+    if (json.version !== 2) return { kind: 'invalid', error: `Unsupported skillDB export version ${String(json.version)}` };
+    return fromData(json.data);
+  }
+  if ('profile' in json) return fromData(json);
+  if (isJsonResume(json)) return { kind: 'json-resume', payload: { profile: fromJsonResume(json) } };
+  return { kind: 'invalid', error: NOT_RECOGNISED };
+}
 
-  if (!isObject(source.profile)) throw new Error('Not a skillDB export');
+function fromData(data: unknown): DetectedImport {
+  const parsed = dataSchema.safeParse(data);
+  if (!parsed.success) return { kind: 'invalid', error: NOT_RECOGNISED };
+  const source = parsed.data;
+  const payload: ImportPayload = { profile: normalizeProfile(source.profile) };
+  if (source.resumes !== undefined) payload.resumes = source.resumes as GeneratedResume[];
+  if (source.preferences !== undefined) payload.preferences = source.preferences as AppPreferences;
+  if (source.apiKeys !== undefined) payload.apiKeys = source.apiKeys as ApiKeys;
+  if (source.apiKeysEncrypted !== undefined) payload.apiKeysEncrypted = source.apiKeysEncrypted as EncryptedBlob;
+  return { kind: 'skilldb', payload };
+}
 
-  const result: ImportPayload = { profile: source.profile as ProfileData };
-  if (source.resumes !== undefined) result.resumes = source.resumes as GeneratedResume[];
-  if (source.preferences !== undefined) result.preferences = source.preferences as AppPreferences;
-  if (source.apiKeys !== undefined) result.apiKeys = source.apiKeys as ApiKeys;
-  if (isObject(source.apiKeysEncrypted)) result.apiKeysEncrypted = source.apiKeysEncrypted as EncryptedBlob;
-  return result;
+/** Same as detectImport, for the raw text of a file. */
+export function detectImportText(text: string): DetectedImport {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { kind: 'invalid', error: 'This file is not JSON' };
+  }
+  return detectImport(json);
 }

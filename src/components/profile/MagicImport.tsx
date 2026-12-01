@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { useStore } from '../../store/useStore';
+import { useStore, type ProfileData } from '../../store/useStore';
+import { normalizeProfile } from '../../lib/profile';
+import { ImportReview } from '../ImportReview';
 import { extractProfileFromText, useAI, aiErrorMessage } from '../../lib/ai';
 import { NeedsModel, useHasModel } from '../NeedsModel';
 import { Sparkles, Loader2, UploadCloud, FileText, Square } from 'lucide-react';
@@ -13,7 +15,8 @@ export function MagicImport() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const { mergeProfileData, profile } = useStore();
+  const [extracted, setExtracted] = useState<ProfileData | null>(null);
+  const { applyImportResult, profile } = useStore();
   const { run, stop, running } = useAI();
   const hasModel = useHasModel('extract');
 
@@ -83,18 +86,19 @@ export function MagicImport() {
     try {
       const data = await run((signal) => extractProfileFromText(text, profile, signal));
       if (!data) return;
-      
-      // Auto-backup current state before magic import
-      useStore.getState().createBackup();
-      
-      mergeProfileData(data);
-      setSuccess(true);
-      setText(''); // clear text after successful import
+      setExtracted(normalizeProfile(data));
     } catch (err: any) {
       setError(aiErrorMessage(err));
     } finally {
       setLoading(false);
     }
+  };
+
+  const applyExtracted = (next: ProfileData) => {
+    applyImportResult(next);
+    setExtracted(null);
+    setSuccess(true);
+    setText(''); // clear text after successful import
   };
 
   return (
@@ -116,8 +120,8 @@ export function MagicImport() {
       )}
 
       {success && (
-        <div className="p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900/50 text-green-600 dark:text-green-400 rounded-md mb-4 text-sm font-medium">
-          Successfully imported data to your profile vault! Check the other tabs to review.
+        <div className="p-3 bg-muted border border-border text-foreground rounded-md mb-4 text-sm font-medium">
+          Imported into your profile. A snapshot was saved first; restore it from Settings if needed.
         </div>
       )}
 
@@ -171,6 +175,10 @@ export function MagicImport() {
           </button>
         )}
       </div>
+      )}
+
+      {extracted && (
+        <ImportReview current={profile} incoming={extracted} defaultMode="merge" onApply={applyExtracted} onCancel={() => setExtracted(null)} />
       )}
     </div>
   );

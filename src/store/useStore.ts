@@ -13,6 +13,7 @@ import {
   saveProfile,
   saveResumes,
   saveVaultMeta,
+  sortResumes,
   toKeyItems,
 } from '../lib/db';
 import {
@@ -157,6 +158,8 @@ export type ProfileBackup = {
   profile: ProfileData;
 };
 
+export type ImportExtras = { resumes?: GeneratedResume[]; preferences?: Partial<AppPreferences>; apiKeys?: ApiKeys };
+
 /** Not persisted as a whole: meta goes to the settings table, the derived key stays in memory. */
 export type VaultState = { meta: VaultMeta | null; unlocked: boolean };
 
@@ -203,11 +206,11 @@ interface State {
   setResumeOptions: (id: string, options: RenderOptions) => void;
   deleteResume: (id: string) => void;
 
-  importData: (data: any) => void;
-  mergeProfileData: (data: any) => void;
+  /** Snapshots the current profile first; returns the snapshot id (for Undo). */
+  applyImportResult: (profile: ProfileData, extras?: ImportExtras) => string;
   updatePreferences: (prefs: Partial<AppPreferences>) => void;
   
-  createBackup: () => void;
+  createBackup: () => string;
   restoreBackup: (id: string) => void;
   deleteBackup: (id: string) => void;
   resetStore: () => void;
@@ -474,150 +477,36 @@ export const useStore = create<State>()(
         enqueue(() => deletePdf(id));
       },
 
-      importData: (data) => {
-        const keysBlocked = !!data.apiKeys && isVaultLocked();
+      applyImportResult: (profile, extras = {}) => {
+        const backupId = get().createBackup();
+        const keysBlocked = !!extras.apiKeys && isVaultLocked();
         if (keysBlocked) toast.error('Unlock the vault to import keys');
-        set((state) => ({
-          profile: data.profile ? normalizeProfile(data.profile) : state.profile,
-          apiKeys: (!keysBlocked && data.apiKeys) || state.apiKeys,
-          resumes: data.resumes || state.resumes,
-        }));
+        set((state) => {
+          const incoming = extras.resumes ?? [];
+          const ids = new Set(incoming.map((r) => r.id));
+          return {
+            profile,
+            resumes: extras.resumes ? sortResumes([...incoming, ...state.resumes.filter((r) => !ids.has(r.id))]) : state.resumes,
+            preferences: extras.preferences ? { ...state.preferences, ...extras.preferences } : state.preferences,
+            apiKeys: (!keysBlocked && extras.apiKeys) || state.apiKeys,
+          };
+        });
+        return backupId;
       },
 
-      mergeProfileData: (incoming) =>
-        set((state) => {
-          const p = state.profile;
-          const data = normalizeProfile(incoming);
-          
-          const isSimilar = (s1: string, s2: string) => {
-            if (!s1 && !s2) return true;
-            if (!s1 || !s2) return false;
-            
-            const norm1 = s1.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
-            const norm2 = s2.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
-            
-            // exact or substring on compressed
-            const comp1 = norm1.replace(/\s+/g, '');
-            const comp2 = norm2.replace(/\s+/g, '');
-            if (comp1 === comp2) return true;
-            if (comp1.includes(comp2) || comp2.includes(comp1)) return true;
-            
-            const tokens1 = new Set(norm1.split(/\s+/).filter(Boolean));
-            const tokens2 = new Set(norm2.split(/\s+/).filter(Boolean));
-            
-            if (tokens1.size === 0 || tokens2.size === 0) return false;
-            
-            let intersection = 0;
-            for (const t of tokens1) {
-              if (tokens2.has(t)) intersection++;
-            }
-            
-            const minTokens = Math.min(tokens1.size, tokens2.size);
-            if (intersection / minTokens >= 0.6) return true;
-            
-            return false;
-          };
-
-          const mergeByFields = (existingArray: any[], newArray: any[], fields: string[]) => {
-            const merged = [...existingArray];
-            for (const newItem of newArray) {
-              const duplicateIndex = merged.findIndex(existingItem => 
-                fields.every(field => isSimilar(String(existingItem[field] || ''), String(newItem[field] || '')))
-              );
-
-              if (duplicateIndex !== -1) {
-                // Merge the items
-                const existing = merged[duplicateIndex];
-                
-                // For strings, take the longer one or merge logic
-                const mergedItem = { ...existing };
-                
-                Object.keys(newItem).forEach(key => {
-                  if (key === 'id') return;
-                  if (Array.isArray(existing[key]) && Array.isArray(newItem[key])) {
-                     // Union arrays (e.g. bullets or technologies)
-                     const combined = [...existing[key]];
-                     newItem[key].forEach((item: any) => {
-                       const itemStr = String(item?.text ?? item); // bullets compare by text
-                       if (!combined.some(c => isSimilar(String(c?.text ?? c), itemStr))) {
-                         combined.push(item);
-                       }
-                     });
-                     mergedItem[key] = combined;
-                  } else if (typeof existing[key] === 'string' && typeof newItem[key] === 'string') {
-                     // Take the longer string
-                     if ((newItem[key] as string).length > (existing[key] as string).length) {
-                       mergedItem[key] = newItem[key];
-                     }
-                  } else if (!existing[key] && newItem[key]) {
-                     mergedItem[key] = newItem[key];
-                  }
-                });
-
-                merged[duplicateIndex] = mergedItem;
-              } else {
-                merged.push({ ...newItem, id: newItem.id || uuidv4() });
-              }
-            }
-            return merged;
-          };
-
-          const mergeSkills = (existingSkills: Skill[], newSkills: Skill[]) => {
-            const merged = [...existingSkills];
-            for (const newSkill of newSkills) {
-              const existingIndex = merged.findIndex(s => isSimilar(s.category, newSkill.category));
-              if (existingIndex >= 0) {
-                const nonDuplicateItems = newSkill.items.filter(newItem => 
-                  !merged[existingIndex].items.some(existingItem => isSimilar(existingItem, newItem))
-                );
-                merged[existingIndex] = {
-                  ...merged[existingIndex],
-                  items: [...merged[existingIndex].items, ...nonDuplicateItems]
-                };
-              } else {
-                merged.push({ ...newSkill, id: newSkill.id || uuidv4() });
-              }
-            }
-            return merged;
-          };
-
-          const mergePersonalInfo = (existing: PersonalInfo, incoming?: Partial<PersonalInfo>) => {
-            if (!incoming) return existing;
-            const merged = { ...existing };
-            (Object.keys(incoming) as (keyof PersonalInfo)[]).forEach(key => {
-              const incomingVal = incoming[key];
-              const existingVal = existing[key];
-              // Only overwrite if existing is empty
-              if ((!existingVal || (typeof existingVal === 'string' && existingVal.trim().length === 0)) && 
-                  incomingVal && typeof incomingVal === 'string' && incomingVal.trim().length > 0) {
-                merged[key] = incomingVal;
-              }
-            });
-            return merged;
-          };
-
-          return {
-            profile: {
-              personalInfo: mergePersonalInfo(p.personalInfo, data.personalInfo),
-              experience: data.experience ? mergeByFields(p.experience, data.experience, ['company', 'role']) : p.experience,
-              education: data.education ? mergeByFields(p.education, data.education, ['institution', 'degree']) : p.education,
-              projects: data.projects ? mergeByFields(p.projects, data.projects, ['name']) : p.projects,
-              skills: data.skills ? mergeSkills(p.skills, data.skills) : p.skills,
-              miscellaneous: data.miscellaneous ? mergeByFields(p.miscellaneous || [], data.miscellaneous, ['title', 'type']) : (p.miscellaneous || []),
-            }
-          };
-        }),
-      
-      createBackup: () => 
+      createBackup: () => {
+        const id = uuidv4();
         set((state) => {
           const newBackup: ProfileBackup = {
-            id: uuidv4(),
+            id,
             timestamp: new Date().toISOString(),
             profile: JSON.parse(JSON.stringify(state.profile))
           };
           const newBackups = [newBackup, ...(state.backups || [])].slice(0, MAX_BACKUPS);
           return { backups: newBackups };
-        }),
+        });
+        return id;
+      },
         
       restoreBackup: (id: string) => 
         set((state) => {
