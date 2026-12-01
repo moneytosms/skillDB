@@ -1,19 +1,20 @@
 import type { ApiKeyList } from '../../store/useStore';
+import { isEncrypted } from '../vault';
 import { classifyError, isRotatable } from './errors';
 
 export type RotationPolicy = 'priority' | 'round-robin';
 export type KeyRef = { id: string; key: string };
 
-/** Enabled, non-empty keys in priority order. */
+/** Enabled, non-empty keys in priority order. Vault ciphertext (`enc:`) is never a usable key. */
 export function parseKeys(keysInput: ApiKeyList | undefined): KeyRef[] {
   if (typeof keysInput === 'string') {
-    return keysInput.split(',').map((k) => k.trim()).filter(Boolean).map((key) => ({ id: key, key }));
+    return keysInput.split(',').map((k) => k.trim()).filter((k) => k && !isEncrypted(k)).map((key) => ({ id: key, key }));
   }
   if (Array.isArray(keysInput)) {
     return keysInput
       .filter((k) => k.enabled !== false)
       .map((k) => ({ id: k.id, key: (k.key || '').trim() }))
-      .filter((k) => k.key.length > 0);
+      .filter((k) => k.key.length > 0 && !isEncrypted(k.key));
   }
   return [];
 }

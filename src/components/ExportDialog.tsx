@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle, Download } from 'lucide-react';
+import { AlertTriangle, Download, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useStore } from '../store/useStore';
-import { buildExport, DEFAULT_GROUPS, type ExportGroup } from '../lib/exportData';
+import { buildExport, DEFAULT_GROUPS, encryptApiKeys, type ExportGroup } from '../lib/exportData';
 import { recordExport } from '../lib/storageGuard';
 
 type ExportDialogProps = {
@@ -15,16 +16,49 @@ const GROUP_OPTIONS: { id: ExportGroup; label: string }[] = [
   { id: 'apiKeys', label: 'API keys' },
 ];
 
+const MIN_PASSPHRASE = 8;
+
 export function ExportDialog({ onClose }: ExportDialogProps) {
-  const { profile, resumes, preferences, apiKeys } = useStore();
+  const { profile, resumes, preferences, apiKeys, vault } = useStore();
   const [selected, setSelected] = useState<ExportGroup[]>(DEFAULT_GROUPS);
+  const [encryptKeys, setEncryptKeys] = useState(false);
+  const [passphrase, setPassphrase] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const keysLocked = !!vault.meta && !vault.unlocked;
 
   const toggle = (group: ExportGroup) => {
+    if (group === 'apiKeys') setEncryptKeys(false);
     setSelected(prev => (prev.includes(group) ? prev.filter(g => g !== group) : [...prev, group]));
   };
 
-  const handleExport = () => {
-    const payload = buildExport({ profile, resumes, preferences, apiKeys }, selected);
+  const toggleEncrypted = () => {
+    setSelected(prev => prev.filter(g => g !== 'apiKeys'));
+    setEncryptKeys(on => !on);
+  };
+
+  const passphraseError = !encryptKeys
+    ? ''
+    : passphrase.length < MIN_PASSPHRASE
+      ? `Use at least ${MIN_PASSPHRASE} characters.`
+      : passphrase !== confirm
+        ? 'The passphrases do not match.'
+        : '';
+
+  const handleExport = async () => {
+    if (passphraseError) return;
+    let encrypted;
+    if (encryptKeys) {
+      setBusy(true);
+      try {
+        encrypted = await encryptApiKeys(apiKeys, passphrase);
+      } catch {
+        setBusy(false);
+        toast.error('Could not encrypt the keys.');
+        return;
+      }
+    }
+    const payload = buildExport({ profile, resumes, preferences, apiKeys }, selected, new Date(), encrypted);
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -58,12 +92,41 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
                 type="checkbox"
                 checked={selected.includes(option.id)}
                 onChange={() => toggle(option.id)}
+                disabled={option.id === 'apiKeys' && keysLocked}
                 className="h-4 w-4"
               />
               {option.label}
             </label>
           ))}
+          <label className="flex items-center gap-3 text-sm font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              checked={encryptKeys}
+              onChange={toggleEncrypted}
+              disabled={keysLocked}
+              className="h-4 w-4"
+            />
+            API keys, encrypted with a passphrase
+          </label>
+          {keysLocked && <p className="text-sm text-muted-foreground">Unlock the vault to export API keys.</p>}
         </div>
+
+        {encryptKeys && (
+          <div className="grid gap-3 mb-4 text-sm">
+            <p className="text-muted-foreground">
+              You will need this passphrase to import the keys. It is separate from your vault passphrase and cannot be recovered.
+            </p>
+            <label className="grid gap-1">
+              <span className="font-medium">Passphrase</span>
+              <input type="password" value={passphrase} onChange={e => setPassphrase(e.target.value)} autoComplete="new-password" className="w-full px-3 py-2 text-sm" />
+            </label>
+            <label className="grid gap-1">
+              <span className="font-medium">Confirm passphrase</span>
+              <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" className="w-full px-3 py-2 text-sm" />
+            </label>
+            {passphrase && passphraseError && <p className="text-destructive">{passphraseError}</p>}
+          </div>
+        )}
 
         {selected.includes('apiKeys') && (
           <div className="flex gap-2 items-start bg-destructive/10 border border-destructive/30 text-destructive rounded-lg p-3 mb-4 text-sm">
@@ -81,9 +144,10 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
           </button>
           <button
             onClick={handleExport}
-            className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+            disabled={!!passphraseError || busy}
+            className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
-            <Download size={16} /> Export JSON
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Export JSON
           </button>
         </div>
       </div>

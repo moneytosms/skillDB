@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ensureVaultUnlocked } from '../../store/useStore';
 import { classifyError } from './errors';
 
 export function useAI() {
@@ -17,6 +18,8 @@ export function useAI() {
     controllerRef.current = controller;
     setRunning(true);
     try {
+      // A locked vault asks for the passphrase first; cancelling ends the run quietly, like Stop.
+      if (!(await ensureVaultUnlocked()) || controller.signal.aborted) return undefined;
       return await fn(controller.signal);
     } catch (err) {
       // A stopped run resolves quietly instead of surfacing an error.

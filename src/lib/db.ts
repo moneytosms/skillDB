@@ -10,6 +10,7 @@ import type {
   ProfileBackup,
   ProfileData,
 } from '../store/useStore';
+import { isEncrypted, sealKey, type VaultMeta } from './vault';
 
 export { PROVIDER_IDS, type ProviderId };
 
@@ -94,16 +95,18 @@ export type LoadedData = {
   resumes: GeneratedResume[];
   preferences?: AppPreferences;
   backups: ProfileBackup[];
+  vaultMeta?: VaultMeta;
 };
 
 export const loadAll = async (): Promise<LoadedData> =>
   db.transaction('r', [db.profile, db.resumes, db.keys, db.settings, db.backups], async () => {
-    const [profileRow, resumes, keys, prefsRow, backups] = await Promise.all([
+    const [profileRow, resumes, keys, prefsRow, backups, vaultRow] = await Promise.all([
       db.profile.get(PROFILE_ID),
       db.resumes.toArray(),
       db.keys.toArray(),
       db.settings.get('preferences'),
       db.backups.toArray(),
+      db.settings.get('vault'),
     ]);
     return {
       profile: profileRow?.data,
@@ -111,6 +114,7 @@ export const loadAll = async (): Promise<LoadedData> =>
       resumes: sortResumes(resumes),
       preferences: prefsRow?.value as AppPreferences | undefined,
       backups: sortBackups(backups),
+      vaultMeta: vaultRow?.value as VaultMeta | undefined,
     };
   });
 
@@ -120,11 +124,30 @@ export const saveProfile = (profile: ProfileData) =>
 export const savePreferences = (preferences: AppPreferences) =>
   db.settings.put({ key: 'preferences', value: preferences });
 
-export const saveApiKeys = (apiKeys: ApiKeys) =>
-  db.transaction('rw', db.keys, async () => {
+/**
+ * With the vault on, every key is sealed before it reaches Dexie; plaintext is never written.
+ * Already sealed keys (vault locked) pass through unchanged.
+ */
+export const saveApiKeys = async (apiKeys: ApiKeys, vault?: { key: CryptoKey | null }) => {
+  let rows = apiKeysToRows(apiKeys);
+  if (vault) {
+    const { key } = vault;
+    rows = await Promise.all(
+      rows.map(async (row) => {
+        if (isEncrypted(row.key)) return row;
+        if (!key) throw new Error('Vault is locked: refusing to write plaintext API keys');
+        return { ...row, key: await sealKey(key, row.key) };
+      }),
+    );
+  }
+  await db.transaction('rw', db.keys, async () => {
     await db.keys.clear();
-    await db.keys.bulkPut(apiKeysToRows(apiKeys));
+    await db.keys.bulkPut(rows);
   });
+};
+
+export const saveVaultMeta = (meta: VaultMeta | null) =>
+  meta ? db.settings.put({ key: 'vault', value: meta }) : db.settings.delete('vault');
 
 export const saveResumes = (resumes: GeneratedResume[]) =>
   db.transaction('rw', db.resumes, async () => {

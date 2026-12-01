@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
+import { toast } from 'sonner';
 import {
   loadAll,
   MAX_BACKUPS,
@@ -8,7 +9,19 @@ import {
   savePreferences,
   saveProfile,
   saveResumes,
+  saveVaultMeta,
+  toKeyItems,
 } from '../lib/db';
+import {
+  createVault,
+  getSessionKey,
+  isEncrypted,
+  openKey,
+  sealKey,
+  setSessionKey,
+  unlockVault as deriveVaultKey,
+  type VaultMeta,
+} from '../lib/vault';
 import type { Theme } from '../lib/theme';
 import { PROVIDER_IDS, type ProviderId } from '../lib/ai/providers';
 import type { RotationPolicy } from '../lib/ai/rotation';
@@ -130,12 +143,17 @@ export type ProfileBackup = {
   profile: ProfileData;
 };
 
+/** Not persisted as a whole: meta goes to the settings table, the derived key stays in memory. */
+export type VaultState = { meta: VaultMeta | null; unlocked: boolean };
+
 interface State {
   profile: ProfileData;
   apiKeys: ApiKeys;
   resumes: GeneratedResume[];
   preferences: AppPreferences;
   backups: ProfileBackup[];
+  vault: VaultState;
+  unlockPromptOpen: boolean;
   
   // Actions
   updatePersonalInfo: (data: Partial<PersonalInfo>) => void;
@@ -178,7 +196,26 @@ interface State {
   deleteBackup: (id: string) => void;
   resetStore: () => void;
   hydrate: () => Promise<void>;
+
+  enableVault: (passphrase: string, iterations?: number) => Promise<void>;
+  unlockVault: (passphrase: string) => Promise<void>;
+  lockVault: () => Promise<void>;
+  changeVaultPassphrase: (current: string, next: string) => Promise<void>;
+  disableVault: (passphrase: string) => Promise<void>;
 }
+
+const mapKeys = async (apiKeys: ApiKeys, fn: (key: string) => Promise<string>): Promise<ApiKeys> => {
+  const entries = await Promise.all(
+    (Object.keys(apiKeys) as ProviderId[]).map(async (id) => {
+      const items = await Promise.all(toKeyItems(apiKeys[id]).map(async (item) => ({ ...item, key: await fn(item.key) })));
+      return [id, items] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as ApiKeys;
+};
+
+/** Sealed (`enc:`) keys opened with `key`; plaintext ones left as is. */
+const openAll = (apiKeys: ApiKeys, key: CryptoKey) => mapKeys(apiKeys, (k) => (isEncrypted(k) ? openKey(key, k) : Promise.resolve(k)));
 
 const defaultPersonalInfo: PersonalInfo = {
   name: '',
@@ -210,7 +247,7 @@ const moveItem = <T extends { id: string }>(array: T[], id: string, direction: '
 };
 
 export const useStore = create<State>()(
-    (set) => ({
+    (set, get) => ({
       profile: {
         personalInfo: defaultPersonalInfo,
         experience: [],
@@ -223,6 +260,8 @@ export const useStore = create<State>()(
       preferences: DEFAULT_PREFERENCES,
       resumes: [],
       backups: [],
+      vault: { meta: null, unlocked: false },
+      unlockPromptOpen: false,
 
       updatePersonalInfo: (data) =>
         set((state) => ({
@@ -377,10 +416,15 @@ export const useStore = create<State>()(
           },
         })),
 
-      updateApiKeys: (keys) =>
+      updateApiKeys: (keys) => {
+        if (isVaultLocked()) {
+          toast.error('Unlock the vault to edit keys');
+          return;
+        }
         set((state) => ({
           apiKeys: { ...state.apiKeys, ...keys },
-        })),
+        }));
+      },
 
       updatePreferences: (prefs) => 
         set((state) => {
@@ -399,12 +443,15 @@ export const useStore = create<State>()(
           resumes: state.resumes.filter((r) => r.id !== id),
         })),
 
-      importData: (data) =>
+      importData: (data) => {
+        const keysBlocked = !!data.apiKeys && isVaultLocked();
+        if (keysBlocked) toast.error('Unlock the vault to import keys');
         set((state) => ({
           profile: data.profile || state.profile,
-          apiKeys: data.apiKeys || state.apiKeys,
+          apiKeys: (!keysBlocked && data.apiKeys) || state.apiKeys,
           resumes: data.resumes || state.resumes,
-        })),
+        }));
+      },
 
       mergeProfileData: (data) =>
         set((state) => {
@@ -554,8 +601,9 @@ export const useStore = create<State>()(
           backups: (state.backups || []).filter((b) => b.id !== id),
         })),
         
-      resetStore: () =>
-        set((state) => ({
+      resetStore: () => {
+        setSessionKey(null);
+        set(() => ({
           profile: {
             personalInfo: defaultPersonalInfo,
             experience: [],
@@ -568,7 +616,9 @@ export const useStore = create<State>()(
           preferences: DEFAULT_PREFERENCES,
           resumes: [],
           backups: [],
-        })),
+          vault: { meta: null, unlocked: false },
+        }));
+      },
 
       hydrate: async () => {
         const data = await loadAll();
@@ -580,13 +630,97 @@ export const useStore = create<State>()(
             resumes: data.resumes,
             preferences: data.preferences ? { ...state.preferences, ...data.preferences } : state.preferences,
             backups: data.backups,
+            vault: { meta: data.vaultMeta ?? null, unlocked: false },
           }));
         } finally {
           hydrating = false;
         }
       },
+
+      enableVault: async (passphrase, iterations) => {
+        if (get().vault.meta) return;
+        const { meta, key } = await createVault(passphrase, iterations);
+        setSessionKey(key);
+        // Changing meta re-saves the keys, now sealed.
+        set({ vault: { meta, unlocked: true } });
+      },
+
+      unlockVault: async (passphrase) => {
+        const { meta } = get().vault;
+        if (!meta) return;
+        const key = await deriveVaultKey(passphrase, meta);
+        const apiKeys = await openAll(get().apiKeys, key);
+        setSessionKey(key);
+        silently(() => set({ apiKeys, vault: { meta, unlocked: true } }));
+      },
+
+      lockVault: async () => {
+        const { meta } = get().vault;
+        const key = getSessionKey();
+        if (!meta || !key) return;
+        await whenPersisted();
+        const apiKeys = await mapKeys(get().apiKeys, (k) => (isEncrypted(k) ? Promise.resolve(k) : sealKey(key, k)));
+        setSessionKey(null);
+        silently(() => set({ apiKeys, vault: { meta, unlocked: false } }));
+      },
+
+      changeVaultPassphrase: async (current, next) => {
+        const { meta } = get().vault;
+        if (!meta) return;
+        const oldKey = await deriveVaultKey(current, meta);
+        const apiKeys = await openAll(get().apiKeys, oldKey);
+        const fresh = await createVault(next, meta.iterations);
+        setSessionKey(fresh.key);
+        set({ apiKeys, vault: { meta: fresh.meta, unlocked: true } });
+      },
+
+      disableVault: async (passphrase) => {
+        const { meta } = get().vault;
+        if (!meta) return;
+        const key = await deriveVaultKey(passphrase, meta);
+        const apiKeys = await openAll(get().apiKeys, key);
+        setSessionKey(null);
+        set({ apiKeys, vault: { meta: null, unlocked: false } });
+      },
     }),
 );
+
+const isVaultLocked = () => {
+  const { vault } = useStore.getState();
+  return !!vault.meta && !vault.unlocked;
+};
+
+/** State change that mirrors what Dexie already holds, so nothing is written back. */
+const silently = (fn: () => void) => {
+  hydrating = true;
+  try {
+    fn();
+  } finally {
+    hydrating = false;
+  }
+};
+
+let unlockWaiters: ((ok: boolean) => void)[] = [];
+
+/**
+ * Resolves true once AI calls may use the keys. With the vault locked it opens the
+ * unlock prompt (once per session) and resolves false if the user cancels.
+ */
+export function ensureVaultUnlocked(): Promise<boolean> {
+  if (!isVaultLocked()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    unlockWaiters.push(resolve);
+    useStore.setState({ unlockPromptOpen: true });
+  });
+}
+
+/** Called by the unlock dialog when it closes. */
+export function settleUnlockPrompt(ok: boolean) {
+  const waiters = unlockWaiters;
+  unlockWaiters = [];
+  useStore.setState({ unlockPromptOpen: false });
+  waiters.forEach((resolve) => resolve(ok && !isVaultLocked()));
+}
 
 let hydrating = false;
 let writeQueue: Promise<unknown> = Promise.resolve();
@@ -604,9 +738,16 @@ useStore.subscribe((state, prev) => {
     const profile = state.profile;
     enqueue(() => saveProfile(profile));
   }
-  if (state.apiKeys !== prev.apiKeys) {
+  const metaChanged = state.vault.meta !== prev.vault.meta;
+  if (metaChanged) {
+    const meta = state.vault.meta;
+    enqueue(() => saveVaultMeta(meta));
+  }
+  if (state.apiKeys !== prev.apiKeys || metaChanged) {
     const apiKeys = state.apiKeys;
-    enqueue(() => saveApiKeys(apiKeys));
+    // Capture the session key now so a later lock cannot affect this write.
+    const vault = state.vault.meta ? { key: getSessionKey() } : undefined;
+    enqueue(() => saveApiKeys(apiKeys, vault));
   }
   if (state.resumes !== prev.resumes) {
     const resumes = state.resumes;
