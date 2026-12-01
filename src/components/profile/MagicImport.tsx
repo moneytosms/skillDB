@@ -5,7 +5,7 @@ import { normalizeProfile } from '../../lib/profile';
 import { ImportReview } from '../ImportReview';
 import { AtsView } from '../parse/AtsView';
 import { extractProfileFromText, useAI, aiErrorMessage } from '../../lib/ai';
-import { parseResumeFile, type ParsedResume, type ParseProgress } from '../../lib/parse';
+import { parseResumeFile, parseText, type ParsedResume, type ParseProgress } from '../../lib/parse';
 import { useHasModel } from '../NeedsModel';
 import { Sparkles, Loader2, UploadCloud, FileText, Square } from 'lucide-react';
 
@@ -68,6 +68,14 @@ export function MagicImport() {
   };
 
   const cancelRead = () => abortRef.current?.abort();
+
+  const handleReadText = () => {
+    if (!text.trim()) return;
+    setError(null);
+    setSuccess(false);
+    const parsed = parseText(text);
+    setIncoming({ profile: parsed.profile, parsed });
+  };
 
   const handleExtract = async () => {
     if (!text.trim()) return;
@@ -153,53 +161,62 @@ export function MagicImport() {
         </div>
       )}
 
-      {incoming?.parsed && <AtsView parsed={incoming.parsed} />}
+      {incoming?.parsed && (
+        <AtsView parsed={incoming.parsed} onChange={(parsed) => setIncoming({ profile: parsed.profile, parsed })} />
+      )}
 
       {incoming && (
         <ImportReview current={profile} incoming={incoming.profile} defaultMode="merge" onApply={applyExtracted} onCancel={() => setIncoming(null)} />
       )}
 
-      {hasModel && (
-        <>
-          <div className="mb-6">
-            <div className="flex items-center gap-2 mb-2">
-              <FileText size={16} className="text-muted-foreground" />
-              <span className="text-sm font-medium">Or paste text</span>
-            </div>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Paste resume content or LinkedIn experience here..."
-              className="w-full h-48 p-4 bg-background border border-input rounded-xl focus-visible:ring-2 focus-visible:ring-ring/20 focus:outline-none resize-none font-mono text-sm placeholder:text-muted-foreground"
-            ></textarea>
-          </div>
+      <div className="mb-6">
+        <div className="flex items-center gap-2 mb-2">
+          <FileText size={16} className="text-muted-foreground" />
+          <span className="text-sm font-medium">Or paste text</span>
+        </div>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Paste resume content or LinkedIn experience here..."
+          className="w-full h-48 p-4 bg-background border border-input rounded-xl focus-visible:ring-2 focus-visible:ring-ring/20 focus:outline-none resize-none font-mono text-sm placeholder:text-muted-foreground"
+        ></textarea>
+      </div>
 
-          <div className="flex gap-2">
-            <button
-              onClick={handleExtract}
-              disabled={loading || reading || !text.trim()}
-              className="flex-1 py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="animate-spin" size={18} /> Processing...
-                </>
-              ) : (
-                <>Extract with AI</>
-              )}
-            </button>
-            {running && (
-              <button
-                type="button"
-                onClick={stop}
-                className="px-4 py-3 bg-secondary text-secondary-foreground border border-border rounded-xl font-medium hover:bg-accent flex items-center justify-center gap-2 transition-colors"
-              >
-                <Square size={16} /> Stop
-              </button>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={handleReadText}
+          disabled={loading || reading || !text.trim()}
+          className="flex-1 py-3 bg-secondary text-secondary-foreground border border-border rounded-xl font-medium hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+        >
+          Read pasted text
+        </button>
+        {hasModel && (
+          <button
+            onClick={handleExtract}
+            disabled={loading || reading || !text.trim()}
+            className="flex-1 py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="animate-spin" size={18} /> Processing...
+              </>
+            ) : (
+              <>Extract with AI</>
             )}
-          </div>
-        </>
-      )}
+          </button>
+        )}
+        {running && (
+          <button
+            type="button"
+            onClick={stop}
+            className="px-4 py-3 bg-secondary text-secondary-foreground border border-border rounded-xl font-medium hover:bg-accent flex items-center justify-center gap-2 transition-colors"
+          >
+            <Square size={16} /> Stop
+          </button>
+        )}
+      </div>
+      {!hasModel && <p className="mt-2 text-sm text-muted-foreground">Add a model in Settings to extract with AI.</p>}
     </div>
   );
 }

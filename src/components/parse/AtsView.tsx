@@ -1,6 +1,9 @@
-import type { ReactNode } from 'react';
-import { AlertTriangle, XCircle } from 'lucide-react';
-import type { ParsedResume } from '../../lib/parse';
+import { useState, type ReactNode } from 'react';
+import { AlertTriangle, Loader2, Sparkles, Square, XCircle } from 'lucide-react';
+import type { ParsedResume, SectionKey } from '../../lib/parse';
+import { aiFillSections, lowConfidenceSections } from '../../lib/parse/aiFill';
+import { aiErrorMessage, useAI } from '../../lib/ai';
+import { useHasModel } from '../NeedsModel';
 
 const confidenceLabel = (c: number) => (c >= 0.75 ? 'High' : c >= 0.4 ? 'Medium' : 'Low');
 
@@ -10,12 +13,15 @@ function Chip({ value }: { value: number }) {
   );
 }
 
-function Section({ title, confidence, children }: { title: string; confidence: number; children: ReactNode }) {
+function Section({ title, confidence, aiFilled, children }: { title: string; confidence: number; aiFilled?: boolean; children: ReactNode }) {
   return (
     <section className="border-t border-border first:border-t-0 pt-4 first:pt-0">
       <div className="flex items-center justify-between gap-2 mb-2">
         <h3 className="text-sm font-semibold">{title}</h3>
-        <Chip value={confidence} />
+        <span className="flex items-center gap-1.5">
+          {aiFilled && <span className="text-xs px-2 py-0.5 rounded-full border border-border text-muted-foreground">AI filled</span>}
+          <Chip value={confidence} />
+        </span>
       </div>
       {children}
     </section>
@@ -31,9 +37,30 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** "What an ATS sees": extracted fields beside the raw text in reading order, plus parsing flags. */
-export function AtsView({ parsed }: { parsed: ParsedResume }) {
+/**
+ * "What an ATS sees": extracted fields beside the raw text in reading order, plus parsing flags.
+ * With `onChange` and a model for 'extract', low-confidence sections can be filled by AI.
+ */
+export function AtsView({ parsed, onChange }: { parsed: ParsedResume; onChange?: (p: ParsedResume) => void }) {
   const { profile, confidence, flags, lines } = parsed;
+  const hasModel = useHasModel('extract');
+  const { run, stop, running } = useAI();
+  const [aiFilled, setAiFilled] = useState<SectionKey[]>([]);
+  const [fillError, setFillError] = useState<string | null>(null);
+  const low = lowConfidenceSections(parsed);
+  const canFill = !!onChange && hasModel && low.length > 0;
+
+  const fill = async () => {
+    setFillError(null);
+    try {
+      const next = await run((signal) => aiFillSections(parsed, signal));
+      if (!next) return;
+      setAiFilled((prev) => [...new Set([...prev, ...low])]);
+      onChange?.(next);
+    } catch (err) {
+      setFillError(aiErrorMessage(err));
+    }
+  };
   const p = profile.personalInfo;
   const skillCount = profile.skills.reduce((n, s) => n + s.items.length, 0);
 
@@ -45,6 +72,34 @@ export function AtsView({ parsed }: { parsed: ParsedResume }) {
         </h2>
         <p className="text-sm text-muted-foreground">Check that the fields and the text order match your resume before you import.</p>
       </div>
+
+      {canFill && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={fill}
+            disabled={running}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-secondary text-secondary-foreground border border-border hover:bg-accent disabled:opacity-50"
+          >
+            {running ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Sparkles className="w-4 h-4" aria-hidden="true" />}
+            Fill low-confidence sections with AI ({low.length})
+          </button>
+          {running && (
+            <button
+              type="button"
+              onClick={stop}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-secondary text-secondary-foreground border border-border hover:bg-accent"
+            >
+              <Square className="w-4 h-4" aria-hidden="true" /> Stop
+            </button>
+          )}
+        </div>
+      )}
+      {fillError && (
+        <p role="alert" className="text-sm text-destructive">
+          {fillError}
+        </p>
+      )}
 
       <div className="bg-card border border-border rounded-xl shadow-sm p-4">
         {flags.length === 0 ? (
@@ -67,7 +122,7 @@ export function AtsView({ parsed }: { parsed: ParsedResume }) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="bg-card border border-border rounded-xl shadow-sm p-4 space-y-4 min-w-0">
-          <Section title="Contact" confidence={confidence.profile}>
+          <Section title="Contact" confidence={confidence.profile} aiFilled={aiFilled.includes('profile')}>
             <dl className="space-y-1">
               <Field label="Name" value={p.name} />
               <Field label="Email" value={p.email} />
@@ -79,7 +134,7 @@ export function AtsView({ parsed }: { parsed: ParsedResume }) {
             </dl>
           </Section>
 
-          <Section title="Experience" confidence={confidence.experience}>
+          <Section title="Experience" confidence={confidence.experience} aiFilled={aiFilled.includes('experience')}>
             {profile.experience.length === 0 ? (
               <p className="text-sm text-muted-foreground">Not found</p>
             ) : (
@@ -96,7 +151,7 @@ export function AtsView({ parsed }: { parsed: ParsedResume }) {
             )}
           </Section>
 
-          <Section title="Education" confidence={confidence.education}>
+          <Section title="Education" confidence={confidence.education} aiFilled={aiFilled.includes('education')}>
             {profile.education.length === 0 ? (
               <p className="text-sm text-muted-foreground">Not found</p>
             ) : (
@@ -110,17 +165,17 @@ export function AtsView({ parsed }: { parsed: ParsedResume }) {
             )}
           </Section>
 
-          <Section title="Projects" confidence={confidence.projects}>
+          <Section title="Projects" confidence={confidence.projects} aiFilled={aiFilled.includes('projects')}>
             <p className="text-sm">{profile.projects.length} found</p>
           </Section>
 
-          <Section title="Skills" confidence={confidence.skills}>
+          <Section title="Skills" confidence={confidence.skills} aiFilled={aiFilled.includes('skills')}>
             <p className="text-sm">
               {profile.skills.length} groups, {skillCount} skills
             </p>
           </Section>
 
-          <Section title="Other" confidence={confidence.misc}>
+          <Section title="Other" confidence={confidence.misc} aiFilled={aiFilled.includes('misc')}>
             <p className="text-sm">{profile.miscellaneous.length} found</p>
           </Section>
         </div>

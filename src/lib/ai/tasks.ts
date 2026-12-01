@@ -7,7 +7,18 @@ import { resolveRoute, runWithFallback, type Task } from './routing';
 import { getModel, providerDef, type ProviderName } from './providers';
 import { executeWithRotation } from './rotation';
 import { recordKeyUsage, recordUsage } from './usage';
-import { bulletVariantsSchema, extractedProfileSchema, tailoredResumeSchema, tailoredResumeToJSON } from './schemas';
+import type { SectionKey } from '../parse/types';
+import {
+  atsReviewSchema,
+  bulletVariantsSchema,
+  EXTRACT_SECTION_FIELD,
+  extractedProfileSchema,
+  extractSectionSchema,
+  tailoredResumeSchema,
+  tailoredResumeToJSON,
+  type AtsReview,
+  type ExtractedProfile,
+} from './schemas';
 
 export type ChatMessage = {
   role: 'user' | 'assistant' | 'system';
@@ -236,6 +247,70 @@ export async function extractProfileFromText(textContext: string, existingProfil
     skills: parsed.skills.map((s) => ({ ...s, id: uuidv4() })),
     miscellaneous: parsed.miscellaneous.map((m) => ({ ...m, id: uuidv4() })),
   };
+}
+
+/** Fills one resume section from the raw text (one structured call per section). */
+export async function extractSection(section: SectionKey, text: string, signal?: AbortSignal): Promise<Partial<ExtractedProfile>> {
+  const field = EXTRACT_SECTION_FIELD[section];
+  const prompt = `Below is the raw text of a resume, line by line, in reading order.
+Fill only the ${field} section. Return JSON with a single "${field}" key.
+Copy facts exactly as written; do not invent anything. Leave missing strings as "" and missing lists as [].
+For experience, put one achievement per bullet, without the leading dash.
+
+Raw text:
+"""
+${text}
+"""`;
+
+  return generateStructured({
+    task: 'extract',
+    system: 'You are an expert resume parser. Output only strict JSON.',
+    prompt,
+    schema: extractSectionSchema(section),
+    temperature: 0.1,
+    signal,
+  });
+}
+
+/** Model opinion on a resume (semantic JD match, bullet rewrites, recruiter rubric). Never part of the ATS score. */
+export async function reviewResumeForAts({ resumeText, jd, signal }: { resumeText: string; jd?: string; signal?: AbortSignal }): Promise<AtsReview> {
+  const system = `You are a senior technical recruiter reviewing a resume the way an ATS and a hiring screen would.
+Be specific and honest; quote the resume, never invent facts about the candidate.
+
+Rubric for software engineering roles (rate each 1-5):
+- Open source: public contributions, maintained repos, merged PRs to known projects.
+- Projects: self-driven builds with clear scope, tech and measurable outcome.
+- Production experience: shipped work used by real users, scale, ownership, on-call, metrics.
+- Skills: depth and relevance of the listed stack, backed by experience bullets.
+Only fill recruiterView when the resume is for a software role; otherwise set applies to false and categories to [].
+
+Output only strict JSON. Every field is required.`;
+
+  const prompt = `Review this resume.
+
+Resume text:
+"""
+${resumeText}
+"""
+
+${jd ? `Job description:
+"""
+${jd}
+"""` : 'No job description was given.'}
+
+Return JSON with:
+- semanticMatch: ${jd ? 'score 0-100 for how well the resume fits the job by meaning (not only keywords), a 1-2 sentence summary, and gaps: requirements of the job the resume does not show.' : 'no job description, so score 0, summary "" and gaps [].'}
+- suggestions: up to 5 weak bullets. original = the bullet exactly as written, rewrite = a stronger version (past-tense action verb, keep every fact, use "[X]" where a number belongs), why = one short reason. target = "" (the app links bullets itself).
+- recruiterView: applies = true only for a software role; then exactly 4 categories named "Open source", "Projects", "Production experience", "Skills", each with a rating 1-5 and a one-sentence note.`;
+
+  return generateStructured({
+    task: 'ats-review',
+    system,
+    prompt,
+    schema: atsReviewSchema,
+    temperature: 0.2,
+    signal,
+  });
 }
 
 export async function generateJSONResume(
