@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react';
 import { useStore, AppPreferences, PROVIDER_MODELS, ApiKeyItem } from '../store/useStore';
 import { Download, Upload, Save, Shield, FileJson, Moon, Sun, Cpu, AlertTriangle, Plus, Trash2, Key, Eye, EyeOff } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
+import { toast } from 'sonner';
+import { parseImport, type ImportPayload } from '../lib/exportData';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ExportDialog } from '../components/ExportDialog';
 
 const migrateToStructured = (apiKeysParam: any) => {
   const defaultKeys: any = { gemini: [], openai: [], anthropic: [], groq: [] };
@@ -17,10 +21,14 @@ const migrateToStructured = (apiKeysParam: any) => {
 };
 
 export default function Settings() {
-  const { apiKeys, updateApiKeys, profile, resumes, importData, preferences, updatePreferences, resetStore } = useStore();
+  const { apiKeys, updateApiKeys, importData, preferences, updatePreferences, resetStore } = useStore();
   const [keysState, setKeysState] = useState<Record<string, ApiKeyItem[]>>(migrateToStructured(apiKeys));
   const [activeProvider, setActiveProvider] = useState<string>('gemini');
   const [visibleKeys, setVisibleKeys] = useState<Record<string, boolean>>({});
+  const [showExport, setShowExport] = useState(false);
+  const [pendingImport, setPendingImport] = useState<ImportPayload | null>(null);
+  const [pendingRestoreId, setPendingRestoreId] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const toggleKeyVisibility = (id: string) => {
     setVisibleKeys(prev => ({ ...prev, [id]: !prev[id] }));
@@ -49,20 +57,7 @@ export default function Settings() {
 
   const handleSaveKeys = () => {
     updateApiKeys(keysState);
-    alert('API Keys saved locally.');
-  };
-
-  const handleExport = () => {
-    const data = { profile, apiKeys, resumes, preferences };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `skilldb-export-${new Date().toISOString().split('T')[0]}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    toast.success('API Keys saved locally.');
   };
 
   const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,17 +68,21 @@ export default function Settings() {
     reader.onload = (e) => {
       try {
         const json = JSON.parse(e.target?.result as string);
-        if (window.confirm('Are you sure you want to overwrite your current data? This cannot be undone.')) {
-          importData(json);
-          setKeysState(migrateToStructured(json.apiKeys || { gemini: '', openai: '', anthropic: '', groq: '' }));
-          alert('Data imported successfully!');
-        }
+        setPendingImport(parseImport(json));
       } catch (err) {
-        alert('Invalid JSON file.');
+        toast.error('Invalid JSON file.');
       }
     };
     reader.readAsText(file);
     event.target.value = '';
+  };
+
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    importData(pendingImport);
+    setKeysState(migrateToStructured(pendingImport.apiKeys || apiKeys));
+    setPendingImport(null);
+    toast.success('Data imported successfully!');
   };
 
   const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -93,11 +92,10 @@ export default function Settings() {
   };
 
   const handleReset = () => {
-    if (window.confirm('Are you absolutely sure you want to delete ALL data? This includes your profile, resumes, API keys, and backups. This action cannot be undone.')) {
-      resetStore();
-      setKeysState(migrateToStructured({ gemini: '', openai: '', anthropic: '', groq: '' }));
-      alert('All data has been reset.');
-    }
+    resetStore();
+    setKeysState(migrateToStructured({ gemini: '', openai: '', anthropic: '', groq: '' }));
+    setConfirmReset(false);
+    toast.success('All data has been reset.');
   };
 
   return (
@@ -277,7 +275,7 @@ export default function Settings() {
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Download your vault to your computer.</p>
             </div>
             <button 
-              onClick={handleExport}
+              onClick={() => setShowExport(true)}
               className="flex items-center gap-2 border border-black dark:border-white text-black dark:text-white px-4 py-2 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors w-full justify-center text-sm font-medium"
             >
               <Download size={16} /> Export JSON
@@ -325,12 +323,7 @@ export default function Settings() {
                       <div className="flex items-center gap-2 shrink-0">
                          <button 
                            className="text-xs bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 px-3 py-1.5 rounded-md transition-colors font-medium"
-                           onClick={() => {
-                             if(window.confirm('Are you sure you want to restore this backup? Your current profile will be overwritten.')) {
-                               useStore.getState().restoreBackup(backup.id);
-                               alert('Backup restored!');
-                             }
-                           }}
+                           onClick={() => setPendingRestoreId(backup.id)}
                          >
                            Restore
                          </button>
@@ -367,13 +360,51 @@ export default function Settings() {
             </p>
           </div>
           <button 
-            onClick={handleReset}
+            onClick={() => setConfirmReset(true)}
             className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition-colors shrink-0 text-sm font-medium"
           >
             <AlertTriangle size={16} /> Reset Everything
           </button>
         </div>
       </section>
+
+      {showExport && <ExportDialog onClose={() => setShowExport(false)} />}
+
+      <ConfirmDialog
+        open={pendingImport !== null}
+        title="Overwrite your data?"
+        message="Importing will replace your current data. This cannot be undone."
+        confirmLabel="Overwrite"
+        destructive
+        onConfirm={confirmImport}
+        onCancel={() => setPendingImport(null)}
+      />
+
+      <ConfirmDialog
+        open={pendingRestoreId !== null}
+        title="Restore this backup?"
+        message="Your current profile will be overwritten."
+        confirmLabel="Restore"
+        destructive
+        onConfirm={() => {
+          if (pendingRestoreId) {
+            useStore.getState().restoreBackup(pendingRestoreId);
+            toast.success('Backup restored!');
+          }
+          setPendingRestoreId(null);
+        }}
+        onCancel={() => setPendingRestoreId(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmReset}
+        title="Delete all data?"
+        message="This deletes your profile, resumes, API keys, and backups. This action cannot be undone."
+        confirmLabel="Delete everything"
+        destructive
+        onConfirm={handleReset}
+        onCancel={() => setConfirmReset(false)}
+      />
     </div>
   );
 }
