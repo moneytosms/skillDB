@@ -2,10 +2,13 @@ import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
 import {
+  db,
+  deletePdf,
   loadAll,
   MAX_BACKUPS,
   saveApiKeys,
   saveBackups,
+  savePdf,
   savePreferences,
   saveProfile,
   saveResumes,
@@ -26,6 +29,7 @@ import type { Theme } from '../lib/theme';
 import { PROVIDER_IDS, type ProviderId } from '../lib/ai/providers';
 import type { RotationPolicy } from '../lib/ai/rotation';
 import type { Route, Task } from '../lib/ai/routing';
+import type { RenderOptions } from '../lib/render/options';
 
 export type Experience = {
   id: string;
@@ -135,6 +139,8 @@ export type GeneratedResume = {
   jobDescription: string;
   content: string; // JSON string of tailored profile
   createdAt: string;
+  template?: string;
+  options?: RenderOptions;
 };
 
 export type ProfileBackup = {
@@ -184,7 +190,8 @@ interface State {
   moveMiscItem: (id: string, direction: 'up' | 'down') => void;
 
   updateApiKeys: (keys: Partial<ApiKeys>) => void;
-  saveResume: (resume: Omit<GeneratedResume, 'id' | 'createdAt'>) => void;
+  saveResume: (resume: Omit<GeneratedResume, 'id' | 'createdAt'>) => string;
+  recordPdf: (id: string, pdf: Uint8Array, options: RenderOptions) => void;
   deleteResume: (id: string) => void;
 
   importData: (data: any) => void;
@@ -431,17 +438,28 @@ export const useStore = create<State>()(
           return { preferences: { ...state.preferences, ...prefs } };
         }),
 
-      saveResume: (resume) =>
+      saveResume: (resume) => {
+        const id = uuidv4();
         set((state) => ({
           resumes: [
-            { ...resume, id: uuidv4(), createdAt: new Date().toISOString() },
+            { ...resume, id, createdAt: new Date().toISOString() },
             ...state.resumes,
           ],
-        })),
-      deleteResume: (id) =>
+        }));
+        return id;
+      },
+      recordPdf: (id, pdf, options) => {
+        set((state) => ({
+          resumes: state.resumes.map((r) => (r.id === id ? { ...r, template: options.template, options } : r)),
+        }));
+        enqueue(() => savePdf(id, pdf));
+      },
+      deleteResume: (id) => {
         set((state) => ({
           resumes: state.resumes.filter((r) => r.id !== id),
-        })),
+        }));
+        enqueue(() => deletePdf(id));
+      },
 
       importData: (data) => {
         const keysBlocked = !!data.apiKeys && isVaultLocked();
@@ -618,6 +636,7 @@ export const useStore = create<State>()(
           backups: [],
           vault: { meta: null, unlocked: false },
         }));
+        enqueue(() => db.files.clear());
       },
 
       hydrate: async () => {

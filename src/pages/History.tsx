@@ -1,31 +1,65 @@
-import { useStore } from '../store/useStore';
-import { useState } from 'react';
+import { useStore, type GeneratedResume } from '../store/useStore';
+import { useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { FileText, Download, Trash2, ArrowLeft, LayoutTemplate } from 'lucide-react';
-import { ResumeTemplate, TemplateVariant } from '../components/ResumeTemplate';
+import { toast } from 'sonner';
+import { FileText, Download, Trash2, ArrowLeft, LayoutTemplate, Loader2 } from 'lucide-react';
+import { ResumePreview } from '../components/render/ResumePreview';
+import { getPdf } from '../lib/db';
+import { renderPdf } from '../lib/render';
+import { DEFAULT_OPTIONS, type RenderOptions } from '../lib/render/options';
+import { TEMPLATES, findTemplate } from '../lib/render/templates';
 
 export default function History() {
   const { resumes, deleteResume } = useStore();
   const [viewingResume, setViewingResume] = useState<string | null>(null);
-  const [templateVariant, setTemplateVariant] = useState<TemplateVariant>('1');
+  const [templateId, setTemplateId] = useState<string>(DEFAULT_OPTIONS.template);
+  const [hasStoredPdf, setHasStoredPdf] = useState(false);
 
   const activeResume = resumes.find(r => r.id === viewingResume);
+  const activeContent = activeResume?.content;
+  const activeOptions = activeResume?.options;
 
   const [isCompilingPDF, setIsCompilingPDF] = useState(false);
 
+  const parsed = useMemo(() => {
+    if (activeContent === undefined) return null;
+    try { return JSON.parse(activeContent); } catch { return null; }
+  }, [activeContent]);
+
+  const opts = useMemo<RenderOptions>(() => ({ ...(activeOptions ?? DEFAULT_OPTIONS), template: templateId }), [activeOptions, templateId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setHasStoredPdf(false);
+    if (!viewingResume) return;
+    getPdf(viewingResume).then((pdf) => {
+      if (!cancelled) setHasStoredPdf(!!pdf);
+    });
+    return () => { cancelled = true; };
+  }, [viewingResume]);
+
+  const openResume = (resume: GeneratedResume) => {
+    setTemplateId(resume.template ?? DEFAULT_OPTIONS.template);
+    setViewingResume(resume.id);
+  };
+
   const handleDownloadPDF = async () => {
-    if (!activeResume?.content) return;
+    if (!activeResume || !parsed) return;
     setIsCompilingPDF(true);
-    let latexData = '';
     try {
+      // The stored PDF is the exact file the user got before; only a different template is rendered again.
+      const stored = templateId === activeResume.template ? await getPdf(activeResume.id) : undefined;
+      const pdf = stored ?? await renderPdf(findTemplate(templateId).source, parsed, opts);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+      a.download = `resume-${format(new Date(activeResume.createdAt), 'yyyy-MM-dd')}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } catch (err: any) {
+      toast.error(err.message || 'PDF compile failed');
     } finally {
       setIsCompilingPDF(false);
     }
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   if (viewingResume && activeResume) {
@@ -38,32 +72,32 @@ export default function History() {
             </button>
             <div className="h-4 w-px bg-border hidden sm:block"></div>
             <span className="text-sm text-muted-foreground hidden sm:block">Generated {formatDate(activeResume.createdAt)}</span>
+            {hasStoredPdf && <span className="text-xs text-muted-foreground">Exact PDF saved</span>}
           </div>
-          
+
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <div className="flex items-center bg-muted py-1.5 px-3 rounded-lg border border-border flex-1 sm:flex-none">
                <LayoutTemplate size={16} className="text-muted-foreground mr-2 shrink-0" />
-               <select 
-                 value={templateVariant}
-                 onChange={(e) => setTemplateVariant(e.target.value as TemplateVariant)}
+               <select
+                 value={templateId}
+                 onChange={(e) => setTemplateId(e.target.value)}
                  className="bg-transparent text-sm w-full outline-none text-foreground"
                >
-                 <option value="1">Template 1 (Standard)</option>
-                 <option value="2">Template 2 (Modern)</option>
-                 <option value="3">Template 3 (Executive)</option>
-                 <option value="4">Template 4 (Compact)</option>
-                 <option value="5">Template 5 (Primary Box)</option>
-                 <option value="6">Template 6 (Red Accent)</option>
+                 {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                </select>
             </div>
-            <button onClick={handlePrint} className="flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium shrink-0">
-              <Download size={16} /> Save PDF
+            <button onClick={handleDownloadPDF} disabled={isCompilingPDF || !parsed} className="flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium shrink-0 disabled:opacity-50">
+              {isCompilingPDF ? <><Loader2 size={16} className="animate-spin" /> Compiling...</> : <><Download size={16} /> Download PDF</>}
             </button>
           </div>
         </div>
-        
+
         <div className="flex-1 overflow-y-auto p-4 md:p-8 relative">
-           <ResumeTemplate content={activeResume.content} variant={templateVariant} />
+           {parsed ? (
+             <ResumePreview source={findTemplate(templateId).source} data={parsed} options={opts} />
+           ) : (
+             <p role="alert" className="text-sm text-muted-foreground">Resume data is not valid JSON.</p>
+           )}
         </div>
       </div>
     );
@@ -99,14 +133,15 @@ export default function History() {
                 </div>
               </div>
               <div className="flex items-center shrink-0 w-full md:w-auto mt-4 md:mt-0 gap-2">
-                <button 
-                  onClick={() => setViewingResume(resume.id)}
+                <button
+                  onClick={() => openResume(resume)}
                   className="flex-1 md:flex-none justify-center bg-muted hover:bg-accent px-4 py-2 rounded-md font-medium text-sm transition-colors"
                 >
                   View Document
                 </button>
-                <button 
+                <button
                   onClick={() => deleteResume(resume.id)}
+                  aria-label="Delete resume"
                   className="shrink-0 p-2 text-destructive hover:bg-destructive/10 rounded-md border border-transparent hover:border-destructive/30 transition-colors"
                 >
                   <Trash2 size={18} />
@@ -122,6 +157,6 @@ export default function History() {
 
 function formatDate(iso: string) {
   try {
-    return format(new Date(iso), 'MMM dd, yyyy \u2022 HH:mm');
+    return format(new Date(iso), 'MMM dd, yyyy • HH:mm');
   } catch(e) { return 'Unknown Date'; }
 }

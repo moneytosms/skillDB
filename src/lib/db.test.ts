@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import Dexie from 'dexie';
 import { useStore, whenPersisted } from '../store/useStore';
-import { apiKeysToRows, db, loadAll, MAX_BACKUPS, rowsToApiKeys } from './db';
+import { apiKeysToRows, db, getPdf, loadAll, MAX_BACKUPS, rowsToApiKeys, saveResumes, savePdf } from './db';
 import { setSessionKey, WrongPassphraseError } from './vault';
 import { parseKeys } from './ai/rotation';
 
@@ -155,5 +156,49 @@ describe('vault lock', () => {
     await whenPersisted();
     expect(await rowsText()).toContain(SECRET);
     expect(await db.settings.get('vault')).toBeUndefined();
+  });
+});
+
+describe('stored pdfs', () => {
+  const bytes = new Uint8Array([0, 1, 2, 37, 80, 68, 70, 45, 255]);
+  const resume = { id: 'r1', jobDescription: 'JD', content: '{}', createdAt: '2026-01-01T00:00:00.000Z' };
+
+  it('returns the exact bytes that were saved', async () => {
+    await savePdf('r1', bytes);
+    const got = await getPdf('r1');
+    expect(Array.from(got!)).toEqual(Array.from(bytes));
+    expect(await getPdf('missing')).toBeUndefined();
+  });
+
+  it('keeps stored pdfs when resumes are saved', async () => {
+    await savePdf('r1', bytes);
+    await saveResumes([resume]);
+    expect(Array.from((await getPdf('r1'))!)).toEqual(Array.from(bytes));
+  });
+
+  it('keeps existing resumes when upgrading a v1 database', async () => {
+    await whenPersisted();
+    db.close();
+    await Dexie.delete('skilldb');
+
+    const v1 = new Dexie('skilldb');
+    v1.version(1).stores({
+      profile: 'id',
+      resumes: 'id, createdAt',
+      keys: 'id, providerId',
+      settings: 'key',
+      backups: 'id, timestamp',
+    });
+    await v1.table('resumes').put(resume);
+    v1.close();
+
+    try {
+      await db.open();
+      expect(await db.resumes.get('r1')).toEqual(resume);
+      await savePdf('r1', bytes);
+      expect(Array.from((await getPdf('r1'))!)).toEqual(Array.from(bytes));
+    } finally {
+      if (!db.isOpen()) await db.open();
+    }
   });
 });
