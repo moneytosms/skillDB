@@ -1,7 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { InferToolInput } from 'ai';
 import type { z } from 'zod';
-import { coachTools, type CoachToolName } from '../ai/coachTools';
+import { coachTools, type CoachToolInput, type CoachToolName } from '../ai/coachTools';
 import { useStore, type ProfileData } from '../../store/useStore';
 
 export const MISSING_BULLET = 'That bullet no longer exists in your vault.';
@@ -11,9 +10,6 @@ export type ToolPreview = {
   rows: { label: string; before?: string; after: string }[];
   error?: string;
 };
-
-// coachTools.ts's CoachToolInput resolves to {} (inputSchema is typed as FlexibleSchema), so infer here.
-type CoachToolInput<N extends CoachToolName> = InferToolInput<(typeof coachTools)[N]>;
 
 const schemaOf = (name: CoachToolName) => coachTools[name]?.inputSchema as z.ZodType | undefined;
 

@@ -21,11 +21,6 @@ import {
   type ExtractedProfile,
 } from './schemas';
 
-export type ChatMessage = {
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-};
-
 /** Runs `call` down the task's model chain, rotating keys within each provider. */
 export function runTask<T>(
   task: Task,
@@ -473,34 +468,4 @@ Return JSON: { "variants": ["...", "...", "..."] }`;
     signal,
   });
   return variants.map((v) => v.trim()).filter(Boolean).slice(0, 3);
-}
-
-export async function chatWithCoach(messages: ChatMessage[], profileContext: string, signal?: AbortSignal): Promise<string> {
-  const systemInstruction = `You are an expert career coach, recruiter, and interview prep assistant.
-You are helping the user prepare for job interviews based on their resume/profile context.
-Be highly human, empathetic, concise, and provide the most effective "human-sounding" answers.
-You must speak from the user's side and make use of the deep context you have of them. Answer from their POV when appropriate, instead of giving a generic answer.
-Understand their profile intimately and tailor every response to give them a leg up and guarantee them success.
-
-User Profile Context:
-${profileContext}
-`;
-
-  const chatMessages = messages
-    .filter((m): m is ChatMessage & { role: 'user' | 'assistant' } => m.role !== 'system')
-    .map((m) => ({ role: m.role, content: m.content }));
-
-  return runTask('chat', async ({ provider, model, apiKey, keyId, baseURL, temperature, maxTokens, budget }) => {
-    const result = await generateText({
-      model: getModel(provider, model, apiKey, baseURL),
-      instructions: systemInstruction,
-      messages: chatMessages,
-      temperature: temperature ?? 0.7,
-      maxOutputTokens: maxTokens,
-      abortSignal: signal,
-    });
-    recordUsage(provider, model, result.totalUsage);
-    recordKeyUsage(keyId, result.totalUsage, budget);
-    return result.text;
-  });
 }
