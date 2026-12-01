@@ -12,7 +12,7 @@ export function MagicImport() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const { mergeProfileData, preferences, profile } = useStore();
+  const { mergeProfileData, profile } = useStore();
   const { run, stop, running } = useAI();
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -153,7 +153,7 @@ export function MagicImport() {
             {loading ? (
             <><Loader2 className="animate-spin" size={18} /> Processing...</>
           ) : (
-            <>{`Extract & Merge Profile (${preferences.aiProvider})`}</>
+            <>Extract & Merge Profile</>
           )}
         </button>
         {running && (

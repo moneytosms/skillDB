@@ -1,13 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
-import { useStore, PROVIDER_MODELS, AppPreferences } from '../store/useStore';
+import { useStore } from '../store/useStore';
 import { ChatMessage, chatWithCoach, useAI, aiErrorMessage } from '../lib/ai';
-import { PROVIDER_IDS, PROVIDERS } from '../lib/ai/providers';
+import { TaskModelSelector } from '../components/ModelSelector';
 import { Send, Bot, User, Loader2, Sparkles, Square } from 'lucide-react';
 import { cn } from '../lib/utils';
 import Markdown from 'react-markdown';
 
 export default function InterviewChat() {
-  const { profile, preferences, updatePreferences } = useStore();
+  const { profile } = useStore();
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'assistant',
@@ -17,12 +17,6 @@ export default function InterviewChat() {
   const [input, setInput] = useState('');
   const { run, stop, running: isLoading } = useAI();
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newProvider = e.target.value as AppPreferences['aiProvider'];
-    const defaultModelForProvider = PROVIDER_MODELS[newProvider][0] ?? '';
-    updatePreferences({ aiProvider: newProvider, aiModel: defaultModelForProvider });
-  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -67,26 +61,7 @@ export default function InterviewChat() {
         </div>
         
         <div className="flex items-center gap-2">
-          <select 
-            value={preferences.aiProvider}
-            onChange={handleProviderChange}
-            className="bg-background border border-input text-foreground text-xs rounded-lg focus-visible:ring-ring focus-visible:border-ring block p-2"
-          >
-            {PROVIDER_IDS.map((id) => (
-              <option key={id} value={id}>{PROVIDERS[id].name}</option>
-            ))}
-          </select>
-          <input
-            aria-label="Model"
-            list="coach-models"
-            value={preferences.aiModel}
-            onChange={(e) => updatePreferences({ aiModel: e.target.value })}
-            placeholder="Model ID"
-            className="bg-background border border-input text-foreground text-xs rounded-lg focus-visible:ring-ring focus-visible:border-ring block p-2 w-40"
-          />
-          <datalist id="coach-models">
-            {PROVIDER_MODELS[preferences.aiProvider]?.map((model) => <option key={model} value={model} />)}
-          </datalist>
+          <TaskModelSelector task="chat" className="max-w-56 text-xs" />
         </div>
       </div>
 

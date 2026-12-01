@@ -1,7 +1,9 @@
 import { generateText, Output, NoObjectGeneratedError, TypeValidationError, JSONParseError } from 'ai';
 import type { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
-import { PROVIDER_MODELS, useStore } from '../../store/useStore';
+import { useStore } from '../../store/useStore';
+import { allModels } from './catalog';
+import { resolveRoute, runWithFallback, type Task } from './routing';
 import { getModel, providerDef, type ProviderName } from './providers';
 import { executeWithRotation } from './rotation';
 import { recordKeyUsage, recordUsage } from './usage';
@@ -12,45 +14,56 @@ export type ChatMessage = {
   content: string;
 };
 
-const getActiveProvider = () => {
+/** Runs `call` down the task's model chain, rotating keys within each provider. */
+function runTask<T>(
+  task: Task,
+  call: (ctx: { provider: ProviderName; model: string; apiKey: string; keyId: string; baseURL: string; temperature?: number; maxTokens?: number; budget?: number }) => Promise<T>,
+): Promise<T> {
   const { apiKeys, preferences } = useStore.getState();
-  const provider: ProviderName = preferences.aiProvider || 'gemini';
-  const model = preferences.aiModel || PROVIDER_MODELS[provider]?.[0];
-  if (!model) throw new Error('Set a model ID in Settings > Models.');
-  const def = providerDef(provider);
-  const baseURL = preferences.baseURLs?.[provider] || def.baseURL;
-  if (!baseURL) throw new Error(`Set the ${def.name} base URL in Settings > Providers & Keys.`);
-  return {
-    provider,
-    model,
-    keys: apiKeys[provider],
-    baseURL,
-    rotation: { keyOptional: !!def.keyOptional, policy: preferences.rotation?.[provider] },
-    budget: preferences.monthlyTokenBudget,
-  };
-};
+  const route = resolveRoute(task, preferences, apiKeys, allModels());
+  return runWithFallback(route, ({ provider, model }) => {
+    const def = providerDef(provider);
+    const baseURL = preferences.baseURLs?.[provider] || def.baseURL;
+    if (!baseURL) throw new Error(`Set the ${def.name} base URL in Settings > Providers & Keys.`);
+    return executeWithRotation(
+      provider,
+      apiKeys[provider],
+      (apiKey, keyId) =>
+        call({
+          provider,
+          model,
+          apiKey,
+          keyId,
+          baseURL,
+          temperature: route.temperature,
+          maxTokens: route.maxTokens ?? (provider === 'anthropic' ? 4096 : undefined),
+          budget: preferences.monthlyTokenBudget,
+        }),
+      { keyOptional: !!def.keyOptional, policy: preferences.rotation?.[provider] },
+    );
+  });
+}
 
 const isValidationFailure = (err: unknown) =>
   NoObjectGeneratedError.isInstance(err) || TypeValidationError.isInstance(err) || JSONParseError.isInstance(err);
 
 async function generateStructured<SCHEMA extends z.ZodType>(opts: {
+  task: Task;
   system: string;
   prompt: string;
   schema: SCHEMA;
   temperature: number;
   signal?: AbortSignal;
 }): Promise<z.infer<SCHEMA>> {
-  const { provider, model, keys, baseURL, rotation, budget } = getActiveProvider();
-
-  return executeWithRotation(provider, keys, async (apiKey, keyId) => {
+  return runTask(opts.task, async ({ provider, model, apiKey, keyId, baseURL, temperature, maxTokens, budget }) => {
     const run = async (prompt: string) => {
       const result = await generateText({
         model: getModel(provider, model, apiKey, baseURL),
         instructions: opts.system,
         prompt,
         output: Output.object({ schema: opts.schema }),
-        temperature: opts.temperature,
-        maxOutputTokens: provider === 'anthropic' ? 4096 : undefined,
+        temperature: temperature ?? opts.temperature,
+        maxOutputTokens: maxTokens,
         abortSignal: opts.signal,
       });
       recordUsage(provider, model, result.totalUsage);
@@ -72,7 +85,7 @@ async function generateStructured<SCHEMA extends z.ZodType>(opts: {
         `${opts.prompt}\n\nYour previous response did not match the required JSON schema. Validation error:\n${reason}\nReturn only valid JSON that matches the schema exactly.`,
       );
     }
-  }, rotation);
+  });
 }
 
 export async function extractProfileFromText(textContext: string, existingProfile?: any, signal?: AbortSignal) {
@@ -206,6 +219,7 @@ export async function extractProfileFromText(textContext: string, existingProfil
   `;
 
   const parsed = await generateStructured({
+    task: 'extract',
     system: 'You are an expert data extractor. Output only strict JSON.',
     prompt,
     schema: extractedProfileSchema,
@@ -359,6 +373,7 @@ export async function generateJSONResume(
   `;
 
   const resume = await generateStructured({
+    task: 'tailor',
     system: 'You are an expert technical resume writer. Output only strict JSON.',
     prompt,
     schema: tailoredResumeSchema,
@@ -370,8 +385,6 @@ export async function generateJSONResume(
 }
 
 export async function chatWithCoach(messages: ChatMessage[], profileContext: string, signal?: AbortSignal): Promise<string> {
-  const { provider, model, keys, baseURL, rotation, budget } = getActiveProvider();
-
   const systemInstruction = `You are an expert career coach, recruiter, and interview prep assistant.
 You are helping the user prepare for job interviews based on their resume/profile context.
 Be highly human, empathetic, concise, and provide the most effective "human-sounding" answers.
@@ -386,17 +399,17 @@ ${profileContext}
     .filter((m): m is ChatMessage & { role: 'user' | 'assistant' } => m.role !== 'system')
     .map((m) => ({ role: m.role, content: m.content }));
 
-  return executeWithRotation(provider, keys, async (apiKey, keyId) => {
+  return runTask('chat', async ({ provider, model, apiKey, keyId, baseURL, temperature, maxTokens, budget }) => {
     const result = await generateText({
       model: getModel(provider, model, apiKey, baseURL),
       instructions: systemInstruction,
       messages: chatMessages,
-      temperature: 0.7,
-      maxOutputTokens: provider === 'anthropic' ? 4096 : undefined,
+      temperature: temperature ?? 0.7,
+      maxOutputTokens: maxTokens,
       abortSignal: signal,
     });
     recordUsage(provider, model, result.totalUsage);
     recordKeyUsage(keyId, result.totalUsage, budget);
     return result.text;
-  }, rotation);
+  });
 }

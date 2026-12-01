@@ -1,0 +1,65 @@
+import type { ApiKeys, AppPreferences } from '../../store/useStore';
+import { classifyError } from './errors';
+import type { CatalogModel } from './modelsDev';
+import { providerDef, type ProviderId } from './providers';
+import { parseKeys } from './rotation';
+
+export const TASKS = ['chat', 'tailor', 'extract', 'ats-review', 'rewrite'] as const;
+export type Task = (typeof TASKS)[number];
+
+export const TASK_LABELS: Record<Task, string> = {
+  chat: 'Coach chat',
+  tailor: 'Tailor resume',
+  extract: 'Import (extract profile)',
+  'ats-review': 'ATS review',
+  rewrite: 'Rewrite bullets',
+};
+
+export type ModelRef = { provider: ProviderId; model: string };
+export type Route = { models: ModelRef[]; temperature?: number; maxTokens?: number };
+
+export const refKey = (r: ModelRef) => `${r.provider}:${r.model}`;
+
+export function isUsable(provider: ProviderId, apiKeys: ApiKeys, prefs: AppPreferences): boolean {
+  const def = providerDef(provider);
+  if (!(prefs.baseURLs?.[provider] || def.baseURL)) return false;
+  return !!def.keyOptional || parseKeys(apiKeys[provider]).length > 0;
+}
+
+/** Cheapest model (input + output price) that supports structured output, among providers with a key. */
+export function cheapestStructured(models: CatalogModel[], usable: (p: ProviderId) => boolean): ModelRef | undefined {
+  const best = models
+    .filter((m) => m.structured && m.costIn !== undefined && m.costOut !== undefined && usable(m.provider))
+    .sort((a, b) => a.costIn! + a.costOut! - (b.costIn! + b.costOut!))[0];
+  return best && { provider: best.provider, model: best.id };
+}
+
+const dedupe = (refs: ModelRef[]) => refs.filter((r, i) => refs.findIndex((o) => refKey(o) === refKey(r)) === i);
+
+/** The task's own route if set; otherwise the default model (extract prefers the cheapest structured model first). */
+export function resolveRoute(task: Task, prefs: AppPreferences, apiKeys: ApiKeys, catalog: CatalogModel[]): Route {
+  const own = prefs.routes?.[task];
+  if (own?.models.length) return own;
+  const fallback: ModelRef = { provider: prefs.aiProvider, model: prefs.aiModel };
+  if (task === 'extract') {
+    const cheap = cheapestStructured(catalog, (p) => isUsable(p, apiKeys, prefs));
+    return { ...own, models: dedupe(cheap ? [cheap, fallback] : [fallback]) };
+  }
+  return { ...own, models: [fallback] };
+}
+
+/** Tries each model of the chain in order; a stop by the user ends the run at once. */
+export async function runWithFallback<T>(route: Route, run: (ref: ModelRef) => Promise<T>): Promise<T> {
+  let lastError: unknown = new Error('No model set. Pick one in Settings > Models.');
+  for (const ref of route.models) {
+    if (!ref.model) continue;
+    try {
+      return await run(ref);
+    } catch (err) {
+      if (classifyError(err) === 'aborted') throw err;
+      lastError = err;
+      if (route.models.length > 1) console.warn(`[${refKey(ref)}] failed, trying the next model...`);
+    }
+  }
+  throw lastError;
+}

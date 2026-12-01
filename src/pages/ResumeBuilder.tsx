@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { generateJSONResume, useAI, aiErrorMessage } from '../lib/ai';
-import { providerDef } from '../lib/ai/providers';
+import { TaskModelSelector } from '../components/ModelSelector';
 import { Download, Sparkles, Loader2, ArrowLeft, LayoutTemplate, Type, History, Edit2, Save, X, Clock, FileText, Code2, ChevronDown, Check, Info, Square } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ResumeTemplate, TemplateVariant, FontStyle } from '../components/ResumeTemplate';
@@ -10,7 +10,7 @@ import { useReactToPrint } from 'react-to-print';
 import { toast } from 'sonner';
 
 export default function ResumeBuilder() {
-  const { profile, saveResume, apiKeys, preferences } = useStore();
+  const { profile, saveResume } = useStore();
   const [jobDesc, setJobDesc] = useState('');
   const [customInstructions, setCustomInstructions] = useState('');
   const { run, stop, running: isGenerating } = useAI();
@@ -41,19 +41,6 @@ export default function ResumeBuilder() {
       return;
     }
     
-    const hasKeys = (keys: any) => {
-      if (!keys) return false;
-      if (typeof keys === 'string') return keys.trim().length > 0;
-      if (Array.isArray(keys)) return keys.length > 0 && keys.some(k => k.key.trim().length > 0);
-      return false;
-    };
-
-    const def = providerDef(preferences.aiProvider);
-    if (!def.keyOptional && !hasKeys(apiKeys[preferences.aiProvider])) {
-      setError(`No ${def.name} API key found. Please add it in Settings.`);
-      return;
-    }
-
     setError(null);
 
     const profileContext = JSON.stringify(profile, null, 2);
@@ -377,12 +364,13 @@ export default function ResumeBuilder() {
         >
           Clear
         </button>
+        <TaskModelSelector task="tailor" className="max-w-64" />
         <button 
           onClick={handleGenerate}
           disabled={isGenerating || !jobDesc.trim() || profile.experience.length === 0}
           className="bg-primary text-primary-foreground px-8 py-3 rounded-xl hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed transition-colors text-sm font-semibold flex items-center gap-2 shadow-lg shadow-primary/20"
         >
-          {isGenerating ? <><Loader2 size={18} className="animate-spin" /> Analyzing via {preferences.aiProvider}...</> : `Generate Resume (${preferences.aiProvider.toUpperCase()})`}
+          {isGenerating ? <><Loader2 size={18} className="animate-spin" /> Generating...</> : 'Generate Resume'}
         </button>
         {isGenerating && (
           <button

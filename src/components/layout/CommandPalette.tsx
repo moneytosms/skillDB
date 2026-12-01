@@ -1,4 +1,5 @@
-import { Download, Keyboard, Monitor, Moon, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { Cpu, Download, Keyboard, Monitor, Moon, Sun } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   CommandDialog,
@@ -12,6 +13,7 @@ import {
 import { NAV_ITEMS } from '@/src/lib/nav';
 import type { Theme } from '@/src/lib/theme';
 import { useStore } from '@/src/store/useStore';
+import { ModelPickerDialog } from '@/src/components/ModelSelector';
 
 type Props = {
   open: boolean;
@@ -29,41 +31,57 @@ const THEMES: [Theme, typeof Sun, string][] = [
 export function CommandPalette({ open, onOpenChange, onExport, onShortcuts }: Props) {
   const navigate = useNavigate();
   const updatePreferences = useStore((s) => s.updatePreferences);
+  const preferences = useStore((s) => s.preferences);
+  const [pickModel, setPickModel] = useState(false);
   const run = (fn: () => void) => {
     onOpenChange(false);
     fn();
   };
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} showCloseButton={false}>
-      <CommandInput placeholder="Type a command or search" />
-      <CommandList>
-        <CommandEmpty>No matching command.</CommandEmpty>
-        <CommandGroup heading="Go to">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, key }) => (
-            <CommandItem key={to} onSelect={() => run(() => navigate(to))}>
-              <Icon /> {label}
-              <CommandShortcut>G {key.toUpperCase()}</CommandShortcut>
+    <>
+      <CommandDialog open={open} onOpenChange={onOpenChange} showCloseButton={false}>
+        <CommandInput placeholder="Type a command or search" />
+        <CommandList>
+          <CommandEmpty>No matching command.</CommandEmpty>
+          <CommandGroup heading="Go to">
+            {NAV_ITEMS.map(({ to, label, icon: Icon, key }) => (
+              <CommandItem key={to} onSelect={() => run(() => navigate(to))}>
+                <Icon /> {label}
+                <CommandShortcut>G {key.toUpperCase()}</CommandShortcut>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          <CommandGroup heading="Theme">
+            {THEMES.map(([theme, Icon, label]) => (
+              <CommandItem key={theme} value={`theme ${label}`} onSelect={() => run(() => updatePreferences({ theme }))}>
+                <Icon /> {label} theme
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          <CommandGroup heading="AI">
+            <CommandItem onSelect={() => run(() => setPickModel(true))}>
+              <Cpu /> Change default model
             </CommandItem>
-          ))}
-        </CommandGroup>
-        <CommandGroup heading="Theme">
-          {THEMES.map(([theme, Icon, label]) => (
-            <CommandItem key={theme} value={`theme ${label}`} onSelect={() => run(() => updatePreferences({ theme }))}>
-              <Icon /> {label} theme
+          </CommandGroup>
+          <CommandGroup heading="Data">
+            <CommandItem onSelect={() => run(onExport)}>
+              <Download /> Export data
             </CommandItem>
-          ))}
-        </CommandGroup>
-        <CommandGroup heading="Data">
-          <CommandItem onSelect={() => run(onExport)}>
-            <Download /> Export data
-          </CommandItem>
-          <CommandItem onSelect={() => run(onShortcuts)}>
-            <Keyboard /> Keyboard shortcuts
-            <CommandShortcut>?</CommandShortcut>
-          </CommandItem>
-        </CommandGroup>
-      </CommandList>
-    </CommandDialog>
+            <CommandItem onSelect={() => run(onShortcuts)}>
+              <Keyboard /> Keyboard shortcuts
+              <CommandShortcut>?</CommandShortcut>
+            </CommandItem>
+          </CommandGroup>
+        </CommandList>
+      </CommandDialog>
+      <ModelPickerDialog
+        open={pickModel}
+        onOpenChange={setPickModel}
+        title="Default model"
+        value={{ provider: preferences.aiProvider, model: preferences.aiModel }}
+        onSelect={(ref) => updatePreferences({ aiProvider: ref.provider, aiModel: ref.model })}
+      />
+    </>
   );
 }
