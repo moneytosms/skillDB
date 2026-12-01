@@ -59,3 +59,9 @@ describe('jsonToLatex', () => {
     expect(out).toContain('R\\&D');
   });
 });
+
+it('accepts the pre-v2 string description', () => {
+  const tex = jsonToLatex(JSON.stringify({ experience: [{ role: 'Dev', company: 'X', startDate: '2020', endDate: '2021', description: '- Cut costs 20%\n- Led team' }] }), '1', 'sans');
+  expect(tex).toContain('\\resumeItem{Cut costs 20\\%}');
+  expect(tex).toContain('\\resumeItem{Led team}');
+});

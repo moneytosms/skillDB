@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { AlertTriangle, Download, Loader2 } from 'lucide-react';
+import { AlertTriangle, Download, FileArchive, FileJson, FileText, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from '../store/useStore';
 import { buildExport, DEFAULT_GROUPS, encryptApiKeys, type ExportGroup } from '../lib/exportData';
 import { recordExport } from '../lib/storageGuard';
+import { getPdf } from '../lib/db';
+import { buildZip, cvPdf, download, jsonResumeFile, profileToMarkdown } from '../lib/exportFormats';
+import { DEFAULT_OPTIONS } from '../lib/render/options';
+import { TEMPLATES, findTemplate } from '../lib/render/templates';
 
 type ExportDialogProps = {
   onClose: () => void;
@@ -17,6 +21,8 @@ const GROUP_OPTIONS: { id: ExportGroup; label: string }[] = [
 ];
 
 const MIN_PASSPHRASE = 8;
+const formatButton =
+  'flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-secondary text-secondary-foreground border border-border hover:bg-accent disabled:opacity-50';
 
 export function ExportDialog({ onClose }: ExportDialogProps) {
   const { profile, resumes, preferences, apiKeys, vault } = useStore();
@@ -25,6 +31,23 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
   const [passphrase, setPassphrase] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
+  const [template, setTemplate] = useState(DEFAULT_OPTIONS.template);
+  const [working, setWorking] = useState<'pdf' | 'zip' | null>(null);
+  const cvOptions = () => ({ ...DEFAULT_OPTIONS, template, accent: findTemplate(template).accent ?? DEFAULT_OPTIONS.accent });
+
+  const exportFile = async (kind: 'pdf' | 'zip') => {
+    setWorking(kind);
+    try {
+      const pdf = await cvPdf(profile, cvOptions());
+      if (kind === 'pdf') download(pdf, 'cv.pdf', 'application/pdf');
+      else download(await buildZip({ state: { profile, resumes, preferences, apiKeys }, cvPdf: pdf, getPdf }), 'skilldb-export.zip', 'application/zip');
+      if (kind === 'zip') void recordExport();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Export failed');
+    } finally {
+      setWorking(null);
+    }
+  };
   const keysLocked = !!vault.meta && !vault.unlocked;
 
   const toggle = (group: ExportGroup) => {
@@ -63,7 +86,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `skilldb-export-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `skilldb-backup-${new Date().toISOString().split('T')[0]}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -78,12 +101,12 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-dialog-title"
-        className="bg-popover text-popover-foreground border border-border rounded-xl p-6 shadow-lg max-w-md w-full"
+        className="bg-popover text-popover-foreground border border-border rounded-xl p-6 shadow-lg max-w-md w-full max-h-[90vh] overflow-y-auto"
       >
         <h2 id="export-dialog-title" className="text-lg font-semibold mb-2">
           Export data
         </h2>
-        <p className="text-sm text-muted-foreground mb-4">Choose what to include in the file.</p>
+        <p className="text-sm text-muted-foreground mb-4">Choose what to include in the backup file.</p>
 
         <div className="space-y-3 mb-4">
           {GROUP_OPTIONS.map(option => (
@@ -128,6 +151,30 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
           </div>
         )}
 
+        <div className="border-t border-border pt-4 mb-4">
+          <h3 className="text-sm font-medium mb-1">Other formats</h3>
+          <p className="text-sm text-muted-foreground mb-3">Your whole vault, ready to share or paste. API keys are never included.</p>
+          <div className="grid gap-2">
+            <button type="button" onClick={() => download(profileToMarkdown(profile), 'cv.md', 'text/markdown')} className={formatButton}>
+              <FileText size={16} /> CV as Markdown (cv.md)
+            </button>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => exportFile('pdf')} disabled={!!working} className={`${formatButton} flex-1`}>
+                {working === 'pdf' ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Master CV (cv.pdf)
+              </button>
+              <select aria-label="CV template" value={template} onChange={(e) => setTemplate(e.target.value)} className="px-3 py-2 text-sm">
+                {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </div>
+            <button type="button" onClick={() => download(jsonResumeFile(profile), 'resume.json', 'application/json')} className={formatButton}>
+              <FileJson size={16} /> JSON Resume (resume.json)
+            </button>
+            <button type="button" onClick={() => exportFile('zip')} disabled={!!working} className={formatButton}>
+              {working === 'zip' ? <Loader2 size={16} className="animate-spin" /> : <FileArchive size={16} />} Everything (.zip with History PDFs and .tex)
+            </button>
+          </div>
+        </div>
+
         {selected.includes('apiKeys') && (
           <div className="flex gap-2 items-start bg-destructive/10 border border-destructive/30 text-destructive rounded-lg p-3 mb-4 text-sm">
             <AlertTriangle size={16} className="shrink-0 mt-0.5" />
@@ -147,7 +194,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
             disabled={!!passphraseError || busy}
             className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Export JSON
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Export backup
           </button>
         </div>
       </div>
