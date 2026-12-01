@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../../store/useStore';
-import { extractProfileFromText } from '../../lib/ai';
-import { Sparkles, Loader2, UploadCloud, FileText } from 'lucide-react';
+import { extractProfileFromText, useAI, aiErrorMessage } from '../../lib/ai';
+import { Sparkles, Loader2, UploadCloud, FileText, Square } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist/build/pdf.mjs';
 import workerSrc from 'pdfjs-dist/build/pdf.worker.mjs?url';
 
@@ -13,6 +13,7 @@ export function MagicImport() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const { mergeProfileData, preferences, profile } = useStore();
+  const { run, stop, running } = useAI();
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -78,7 +79,8 @@ export function MagicImport() {
     setSuccess(false);
 
     try {
-      const data = await extractProfileFromText(text, profile);
+      const data = await run((signal) => extractProfileFromText(text, profile, signal));
+      if (!data) return;
       
       // Auto-backup current state before magic import
       useStore.getState().createBackup();
@@ -87,7 +89,7 @@ export function MagicImport() {
       setSuccess(true);
       setText(''); // clear text after successful import
     } catch (err: any) {
-      setError(err.message || 'Failed to extract data.');
+      setError(aiErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -142,17 +144,28 @@ export function MagicImport() {
         ></textarea>
       </div>
 
-      <button
-        onClick={handleExtract}
-        disabled={loading || !text.trim()}
-        className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20"
-      >
-          {loading ? (
-          <><Loader2 className="animate-spin" size={18} /> Processing...</>
-        ) : (
-          <>{`Extract & Merge Profile (${preferences.aiProvider})`}</>
+      <div className="flex gap-2">
+        <button
+          onClick={handleExtract}
+          disabled={loading || !text.trim()}
+          className="flex-1 py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20"
+        >
+            {loading ? (
+            <><Loader2 className="animate-spin" size={18} /> Processing...</>
+          ) : (
+            <>{`Extract & Merge Profile (${preferences.aiProvider})`}</>
+          )}
+        </button>
+        {running && (
+          <button
+            type="button"
+            onClick={stop}
+            className="px-4 py-3 bg-secondary text-secondary-foreground border border-border rounded-xl font-medium hover:bg-accent flex items-center justify-center gap-2 transition-colors"
+          >
+            <Square size={16} /> Stop
+          </button>
         )}
-      </button>
+      </div>
     </div>
   );
 }

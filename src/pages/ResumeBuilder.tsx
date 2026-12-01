@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useStore } from '../store/useStore';
-import { generateJSONResume } from '../lib/ai';
-import { Download, Sparkles, Loader2, ArrowLeft, LayoutTemplate, Type, History, Edit2, Save, X, Clock, FileText, Code2, ChevronDown, Check, Info } from 'lucide-react';
+import { generateJSONResume, useAI, aiErrorMessage } from '../lib/ai';
+import { Download, Sparkles, Loader2, ArrowLeft, LayoutTemplate, Type, History, Edit2, Save, X, Clock, FileText, Code2, ChevronDown, Check, Info, Square } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ResumeTemplate, TemplateVariant, FontStyle } from '../components/ResumeTemplate';
 import { jsonToLatex } from '../lib/latexGenerator';
@@ -12,7 +12,7 @@ export default function ResumeBuilder() {
   const { profile, saveResume, apiKeys, preferences } = useStore();
   const [jobDesc, setJobDesc] = useState('');
   const [customInstructions, setCustomInstructions] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
+  const { run, stop, running: isGenerating } = useAI();
   const [generatedMd, setGeneratedMd] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -65,7 +65,6 @@ export default function ResumeBuilder() {
       return;
     }
 
-    setIsGenerating(true);
     setError(null);
 
     const profileContext = JSON.stringify(profile, null, 2);
@@ -76,13 +75,14 @@ export default function ResumeBuilder() {
     }
 
     try {
-      const jsonStr = await generateJSONResume(fullPromptContext, profileContext, {
+      const jsonStr = await run((signal) => generateJSONResume(fullPromptContext, profileContext, {
         docType: latexDocType,
         style: latexStyle,
         font: latexFont,
         regenerationPrompt,
         currentResumeJson: generatedMd || undefined
-      });
+      }, signal));
+      if (jsonStr === undefined) return;
       setGeneratedMd(jsonStr);
       setRegenerationPrompt(''); // Clear prompt after successful generation
       saveResume({
@@ -90,9 +90,7 @@ export default function ResumeBuilder() {
         content: jsonStr,
       });
     } catch (err: any) {
-      setError(err.message || 'Generation failed.');
-    } finally {
-      setIsGenerating(false);
+      setError(aiErrorMessage(err));
     }
   };
 
@@ -215,6 +213,16 @@ export default function ResumeBuilder() {
               >
                 {isGenerating ? <><Loader2 size={16} className="animate-spin" /> ...</> : <><Sparkles size={16} /> Regenerate</>}
               </button>
+
+              {isGenerating && (
+                <button
+                  type="button"
+                  onClick={stop}
+                  className="flex items-center justify-center gap-2 bg-secondary text-secondary-foreground border border-border px-4 py-2 rounded-lg hover:bg-accent transition-colors text-sm font-medium shrink-0"
+                >
+                  <Square size={16} /> Stop
+                </button>
+              )}
 
               <button 
                 onClick={() => {
@@ -387,6 +395,15 @@ export default function ResumeBuilder() {
         >
           {isGenerating ? <><Loader2 size={18} className="animate-spin" /> Analyzing via {preferences.aiProvider}...</> : `Generate Resume (${preferences.aiProvider.toUpperCase()})`}
         </button>
+        {isGenerating && (
+          <button
+            type="button"
+            onClick={stop}
+            className="bg-secondary text-secondary-foreground border border-border px-6 py-3 rounded-xl hover:bg-accent transition-colors text-sm font-semibold flex items-center gap-2"
+          >
+            <Square size={16} /> Stop
+          </button>
+        )}
       </div>
       
       {profile.experience.length === 0 && (

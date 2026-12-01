@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useStore, PROVIDER_MODELS, AppPreferences } from '../store/useStore';
-import { ChatMessage, chatWithCoach } from '../lib/ai';
-import { Send, Bot, User, Loader2, Sparkles } from 'lucide-react';
+import { ChatMessage, chatWithCoach, useAI, aiErrorMessage } from '../lib/ai';
+import { Send, Bot, User, Loader2, Sparkles, Square } from 'lucide-react';
 import { cn } from '../lib/utils';
 import Markdown from 'react-markdown';
 
@@ -14,7 +14,7 @@ export default function InterviewChat() {
     }
   ]);
   const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const { run, stop, running: isLoading } = useAI();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -40,17 +40,15 @@ export default function InterviewChat() {
     
     setMessages(newMessages);
     setInput('');
-    setIsLoading(true);
 
     try {
       const profileContext = JSON.stringify(profile, null, 2);
-      const assistantReply = await chatWithCoach(newMessages, profileContext);
+      const assistantReply = await run((signal) => chatWithCoach(newMessages, profileContext, signal));
+      if (assistantReply === undefined) return;
       
       setMessages([...newMessages, { role: 'assistant', content: assistantReply }]);
     } catch (error: any) {
-      setMessages([...newMessages, { role: 'assistant', content: `**Error:** ${error.message}` }]);
-    } finally {
-      setIsLoading(false);
+      setMessages([...newMessages, { role: 'assistant', content: `**Error:** ${aiErrorMessage(error)}` }]);
     }
   };
 
@@ -193,13 +191,24 @@ export default function InterviewChat() {
             rows={1}
             style={{ height: 'auto' }}
           />
-          <button
-            type="submit"
-            disabled={!input.trim() || isLoading}
-            className="bg-primary text-primary-foreground p-3 rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0 h-[52px] w-[52px] flex items-center justify-center"
-          >
-            <Send size={20} className={cn(input.trim() && !isLoading ? 'ml-1' : '')} />
-          </button>
+          {isLoading ? (
+            <button
+              type="button"
+              onClick={stop}
+              aria-label="Stop"
+              className="bg-secondary text-secondary-foreground border border-border p-3 rounded-xl hover:bg-accent transition-colors flex-shrink-0 h-[52px] w-[52px] flex items-center justify-center"
+            >
+              <Square size={18} />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim() || isLoading}
+              className="bg-primary text-primary-foreground p-3 rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0 h-[52px] w-[52px] flex items-center justify-center"
+            >
+              <Send size={20} className={cn(input.trim() && !isLoading ? 'ml-1' : '')} />
+            </button>
+          )}
         </form>
         <div className="text-center mt-2 text-xs text-muted-foreground font-mono">
           AI can make mistakes. Practice your answers carefully.
