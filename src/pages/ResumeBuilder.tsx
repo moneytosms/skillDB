@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import { useStore } from '../store/useStore';
 import { generateJSONResume, useAI, aiErrorMessage } from '../lib/ai';
 import { TaskModelSelector } from '../components/ModelSelector';
@@ -6,14 +6,18 @@ import { NeedsModel, useHasModel } from '../components/NeedsModel';
 import { Download, Sparkles, Loader2, ArrowLeft, LayoutTemplate, Type, History, Edit2, Save, X, Clock, FileText, Code2, ChevronDown, Check, Info, Square } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ResumePreview } from '../components/render/ResumePreview';
+import { DesignPanel } from '../components/render/DesignPanel';
+import type { Diagnostic } from '../lib/render/core';
 import { renderPdf } from '../lib/render';
 import { DEFAULT_OPTIONS, type RenderOptions } from '../lib/render/options';
-import { TEMPLATES, findTemplate } from '../lib/render/templates';
+import { findTemplate } from '../lib/render/templates';
+
+const PowerEditor = lazy(() => import('../components/render/PowerEditor'));
 import { jsonToLatex } from '../lib/latexGenerator';
 import { toast } from 'sonner';
 
 export default function ResumeBuilder() {
-  const { profile, saveResume, recordPdf } = useStore();
+  const { profile, saveResume, recordPdf, setResumeOptions } = useStore();
   const [jobDesc, setJobDesc] = useState('');
   const [customInstructions, setCustomInstructions] = useState('');
   const { run, stop, running: isGenerating } = useAI();
@@ -34,7 +38,10 @@ export default function ResumeBuilder() {
   const [showLatexView, setShowLatexView] = useState(false);
   const [regenerationPrompt, setRegenerationPrompt] = useState('');
   const [isCompilingPDF, setIsCompilingPDF] = useState(false);
-  const [templateId, setTemplateId] = useState(DEFAULT_OPTIONS.template);
+  const [options, setOptions] = useState<RenderOptions>(DEFAULT_OPTIONS);
+  const [customSource, setCustomSource] = useState<string | null>(null); // power mode edits; null = template as-is
+  const [showSource, setShowSource] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
   const [currentResumeId, setCurrentResumeId] = useState<string | null>(null);
 
   // also grab resumes from store
@@ -94,17 +101,20 @@ export default function ResumeBuilder() {
     try { return generatedMd ? JSON.parse(generatedMd) : null; } catch { return null; }
   }, [generatedMd]);
 
-  // shortcut: font comes from the old font select until the design panel (#21) owns options.
-  const renderOptions = useMemo<RenderOptions>(() => {
-    const f = latexFont.toLowerCase();
-    return { ...DEFAULT_OPTIONS, template: templateId, font: f.includes('mono') ? 'mono' : f === 'serif' ? 'serif' : 'sans' };
-  }, [templateId, latexFont]);
+  const source = customSource ?? findTemplate(options.template).source;
+
+  // Design options persist with the resume they were made for.
+  useEffect(() => {
+    if (!currentResumeId) return;
+    const t = setTimeout(() => setResumeOptions(currentResumeId, options), 500);
+    return () => clearTimeout(t);
+  }, [currentResumeId, options, setResumeOptions]);
 
   const handleDownloadPDF = async () => {
     setIsCompilingPDF(true);
     try {
-      const pdf = await renderPdf(findTemplate(templateId).source, resumeData, renderOptions);
-      if (currentResumeId) recordPdf(currentResumeId, pdf, renderOptions);
+      const pdf = await renderPdf(source, resumeData, options);
+      if (currentResumeId) recordPdf(currentResumeId, pdf, options);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
       a.download = `${profile.personalInfo.name ? profile.personalInfo.name.replace(/\s+/g, '_') : 'resume'}.pdf`;
@@ -136,17 +146,6 @@ export default function ResumeBuilder() {
           <div className="flex flex-col gap-3 w-full sm:w-auto">
             {/* Template & Styling Tools */}
             <div className="flex items-center gap-2 flex-wrap sm:justify-end">
-              <div className="flex items-center bg-muted py-1.5 px-3 rounded-lg border border-border flex-1 sm:flex-none">
-                 <select
-                   aria-label="PDF template"
-                   value={templateId}
-                   onChange={(e) => setTemplateId(e.target.value)}
-                   className="bg-transparent text-sm w-full outline-none text-foreground max-w-[150px] truncate"
-                 >
-                   {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                 </select>
-              </div>
-
               <div className="flex items-center bg-muted py-1.5 px-3 rounded-lg border border-border flex-1 sm:flex-none">
                  <select 
                    aria-label="LaTeX template"
@@ -321,7 +320,32 @@ export default function ResumeBuilder() {
            ) : (
             <>
              {resumeData ? (
-               <ResumePreview source={findTemplate(templateId).source} data={resumeData} options={renderOptions} />
+               <div className="flex flex-col lg:flex-row gap-6 items-start">
+                 <aside className="w-full lg:w-72 shrink-0 bg-card border border-border rounded-xl shadow-sm p-4 lg:sticky lg:top-0 space-y-4">
+                   <div className="flex rounded-lg bg-secondary p-1 text-sm" role="group" aria-label="Design mode">
+                     <button type="button" aria-pressed={!showSource} onClick={() => setShowSource(false)} className={`flex-1 rounded-md py-1 ${!showSource ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>Design</button>
+                     <button type="button" aria-pressed={showSource} onClick={() => setShowSource(true)} className={`flex-1 rounded-md py-1 ${showSource ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>Typst source</button>
+                   </div>
+                   {showSource ? (
+                     <p className="text-xs text-muted-foreground">
+                       Edit the template directly. Changes apply to this session only.{' '}
+                       {customSource !== null && <button type="button" onClick={() => setCustomSource(null)} className="underline hover:text-foreground">Reset to template</button>}
+                     </p>
+                   ) : (
+                     <DesignPanel options={options} onChange={(o) => { if (o.template !== options.template) setCustomSource(null); setOptions(o); }} source={source} data={resumeData} />
+                   )}
+                 </aside>
+                 {showSource && (
+                   <div className="w-full lg:flex-1 lg:h-[calc(100vh-14rem)] min-w-0">
+                     <Suspense fallback={<div className="flex items-center gap-2 text-sm text-muted-foreground p-4"><Loader2 size={16} className="animate-spin" /> Loading editor</div>}>
+                       <PowerEditor value={source} onChange={setCustomSource} diagnostics={diagnostics} />
+                     </Suspense>
+                   </div>
+                 )}
+                 <div className="w-full lg:flex-1 min-w-0">
+                   <ResumePreview source={source} data={resumeData} options={options} onDiagnostics={setDiagnostics} />
+                 </div>
+               </div>
              ) : (
                <p role="alert" className="text-sm text-muted-foreground">Resume data is not valid JSON. Use Edit Data to fix it.</p>
              )}
@@ -455,7 +479,8 @@ export default function ResumeBuilder() {
                        onClick={() => {
                          setGeneratedMd(r.content);
                          setCurrentResumeId(r.id);
-                         if (r.options) setTemplateId(r.options.template);
+                         setOptions(r.options ?? DEFAULT_OPTIONS);
+                         setCustomSource(null);
                          setShowHistory(false);
                        }}
                        className="mt-2 text-xs font-semibold text-primary bg-primary/10 py-1.5 px-3 rounded text-center hover:bg-primary/20 transition-colors"

@@ -217,6 +217,9 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  input[type="range"] {
+    accent-color: var(--primary);
+  }
   input[type="file"] {
     color: var(--muted-foreground);
     font-size: 0.875rem;

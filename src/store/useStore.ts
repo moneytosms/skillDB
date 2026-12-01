@@ -192,6 +192,7 @@ interface State {
   updateApiKeys: (keys: Partial<ApiKeys>) => void;
   saveResume: (resume: Omit<GeneratedResume, 'id' | 'createdAt'>) => string;
   recordPdf: (id: string, pdf: Uint8Array, options: RenderOptions) => void;
+  setResumeOptions: (id: string, options: RenderOptions) => void;
   deleteResume: (id: string) => void;
 
   importData: (data: any) => void;
@@ -454,6 +455,10 @@ export const useStore = create<State>()(
         }));
         enqueue(() => savePdf(id, pdf));
       },
+      setResumeOptions: (id, options) =>
+        set((state) => ({
+          resumes: state.resumes.map((r) => (r.id === id ? { ...r, template: options.template, options } : r)),
+        })),
       deleteResume: (id) => {
         set((state) => ({
           resumes: state.resumes.filter((r) => r.id !== id),
