@@ -21,6 +21,8 @@ export function classifyError(err: unknown): AIErrorKind {
   if (status === 429) return 'rate_limit';
   if (status === 402 || /quota|credit|billing/.test(msg)) return 'quota';
   if (status === 401 || status === 403) return 'auth';
+  // Gemini answers a bad key with 400 API_KEY_INVALID.
+  if (status === 400 && /api.?key/.test(msg)) return 'auth';
   if (e instanceof TypeError && /fetch|network|load failed/.test(msg)) return 'network';
 
   if (e.cause && e.cause !== e) {

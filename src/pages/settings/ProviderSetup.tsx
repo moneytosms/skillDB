@@ -36,7 +36,7 @@ export function ProviderSetup({ id }: { id: ProviderId }) {
 
   const runTest = async () => {
     setTesting(true);
-    setResult(await testConnection(baseURL, parseKeys(apiKeys[id])[0] ?? ''));
+    setResult(await testConnection(baseURL, parseKeys(apiKeys[id])[0]?.key ?? ''));
     setTesting(false);
   };
 

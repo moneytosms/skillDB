@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateText } from 'ai';
 import { classifyError } from './errors';
 import { executeWithRotation } from './rotation';
-import { getModel, probeEndpoint, PROVIDER_IDS } from './providers';
+import { detectProvider, getModel, probeEndpoint, PROVIDER_IDS, testKey } from './providers';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -34,8 +34,39 @@ describe('registry', () => {
 
   it('runs keyless providers once with an empty key', async () => {
     const op = vi.fn().mockResolvedValue('ok');
-    expect(await executeWithRotation('ollama', '', op, true)).toBe('ok');
-    expect(op).toHaveBeenCalledWith('');
+    expect(await executeWithRotation('ollama', '', op, { keyOptional: true })).toBe('ok');
+    expect(op).toHaveBeenCalledWith('', '');
     await expect(executeWithRotation('openai', '', op)).rejects.toThrow(/No OPENAI API key/);
+  });
+});
+
+describe('detectProvider', () => {
+  it.each([
+    ['sk-ant-api03-x', 'anthropic'],
+    ['sk-or-v1-x', 'openrouter'],
+    ['gsk_x', 'groq'],
+    ['AIzaSyX', 'gemini'],
+    ['nvapi-x', 'nvidia'],
+    ['xai-x', 'xai'],
+    ['  sk-ant-x  ', 'anthropic'],
+    ['sk-proj-x', null],
+    ['sk-abc', null],
+    ['random', null],
+  ])('%s -> %s', (input, expected) => {
+    expect(detectProvider(input)).toBe(expected);
+  });
+});
+
+describe('testKey', () => {
+  it('uses provider auth headers and reads Gemini model lists', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ models: [{ name: 'models/x' }] })));
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await testKey('gemini', 'AIzaK')).count).toBe(1);
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ 'x-goog-api-key': 'AIzaK' });
+  });
+
+  it('classifies Gemini 400 bad key as auth', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"error":{"message":"API key not valid"}}', { status: 400 })));
+    expect(classifyError(await testKey('gemini', 'bad').catch((e) => e))).toBe('auth');
   });
 });

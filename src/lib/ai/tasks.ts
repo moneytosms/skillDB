@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { PROVIDER_MODELS, useStore } from '../../store/useStore';
 import { getModel, providerDef, type ProviderName } from './providers';
 import { executeWithRotation } from './rotation';
-import { recordUsage } from './usage';
+import { recordKeyUsage, recordUsage } from './usage';
 import { extractedProfileSchema, tailoredResumeSchema, tailoredResumeToJSON } from './schemas';
 
 export type ChatMessage = {
@@ -20,7 +20,14 @@ const getActiveProvider = () => {
   const def = providerDef(provider);
   const baseURL = preferences.baseURLs?.[provider] || def.baseURL;
   if (!baseURL) throw new Error(`Set the ${def.name} base URL in Settings > Providers & Keys.`);
-  return { provider, model, keys: apiKeys[provider], baseURL, keyOptional: !!def.keyOptional };
+  return {
+    provider,
+    model,
+    keys: apiKeys[provider],
+    baseURL,
+    rotation: { keyOptional: !!def.keyOptional, policy: preferences.rotation?.[provider] },
+    budget: preferences.monthlyTokenBudget,
+  };
 };
 
 const isValidationFailure = (err: unknown) =>
@@ -33,9 +40,9 @@ async function generateStructured<SCHEMA extends z.ZodType>(opts: {
   temperature: number;
   signal?: AbortSignal;
 }): Promise<z.infer<SCHEMA>> {
-  const { provider, model, keys, baseURL, keyOptional } = getActiveProvider();
+  const { provider, model, keys, baseURL, rotation, budget } = getActiveProvider();
 
-  return executeWithRotation(provider, keys, async (apiKey) => {
+  return executeWithRotation(provider, keys, async (apiKey, keyId) => {
     const run = async (prompt: string) => {
       const result = await generateText({
         model: getModel(provider, model, apiKey, baseURL),
@@ -47,6 +54,7 @@ async function generateStructured<SCHEMA extends z.ZodType>(opts: {
         abortSignal: opts.signal,
       });
       recordUsage(provider, model, result.totalUsage);
+      recordKeyUsage(keyId, result.totalUsage, budget);
       return result.output as z.infer<SCHEMA>;
     };
 
@@ -54,14 +62,17 @@ async function generateStructured<SCHEMA extends z.ZodType>(opts: {
       return await run(opts.prompt);
     } catch (err) {
       if (!isValidationFailure(err)) throw err;
-      if (NoObjectGeneratedError.isInstance(err)) recordUsage(provider, model, err.usage);
+      if (NoObjectGeneratedError.isInstance(err)) {
+        recordUsage(provider, model, err.usage);
+        recordKeyUsage(keyId, err.usage, budget);
+      }
       // One repair attempt: re-ask with the validation error appended.
       const reason = err instanceof Error ? err.message : String(err);
       return run(
         `${opts.prompt}\n\nYour previous response did not match the required JSON schema. Validation error:\n${reason}\nReturn only valid JSON that matches the schema exactly.`,
       );
     }
-  }, keyOptional);
+  }, rotation);
 }
 
 export async function extractProfileFromText(textContext: string, existingProfile?: any, signal?: AbortSignal) {
@@ -359,7 +370,7 @@ export async function generateJSONResume(
 }
 
 export async function chatWithCoach(messages: ChatMessage[], profileContext: string, signal?: AbortSignal): Promise<string> {
-  const { provider, model, keys, baseURL, keyOptional } = getActiveProvider();
+  const { provider, model, keys, baseURL, rotation, budget } = getActiveProvider();
 
   const systemInstruction = `You are an expert career coach, recruiter, and interview prep assistant.
 You are helping the user prepare for job interviews based on their resume/profile context.
@@ -375,7 +386,7 @@ ${profileContext}
     .filter((m): m is ChatMessage & { role: 'user' | 'assistant' } => m.role !== 'system')
     .map((m) => ({ role: m.role, content: m.content }));
 
-  return executeWithRotation(provider, keys, async (apiKey) => {
+  return executeWithRotation(provider, keys, async (apiKey, keyId) => {
     const result = await generateText({
       model: getModel(provider, model, apiKey, baseURL),
       instructions: systemInstruction,
@@ -385,6 +396,7 @@ ${profileContext}
       abortSignal: signal,
     });
     recordUsage(provider, model, result.totalUsage);
+    recordKeyUsage(keyId, result.totalUsage, budget);
     return result.text;
-  }, keyOptional);
+  }, rotation);
 }

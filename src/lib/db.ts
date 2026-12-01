@@ -50,7 +50,7 @@ export class SkillDB extends Dexie {
 
 export const db = new SkillDB();
 
-const toKeyItems = (val: ApiKeyList | undefined): ApiKeyItem[] => {
+export const toKeyItems = (val: ApiKeyList | undefined): ApiKeyItem[] => {
   if (typeof val === 'string') {
     return val
       .split(',')
@@ -66,7 +66,7 @@ export const apiKeysToRows = (apiKeys: Partial<ApiKeys> | undefined): ApiKey[] =
   const rows: ApiKey[] = [];
   for (const providerId of PROVIDER_IDS) {
     toKeyItems(apiKeys?.[providerId]).forEach((item, index) => {
-      rows.push({ id: item.id, providerId, name: item.name, key: item.key, enabled: true, priority: index });
+      rows.push({ id: item.id, providerId, name: item.name, key: item.key, enabled: item.enabled !== false, priority: index });
     });
   }
   return rows;
@@ -77,7 +77,7 @@ export const rowsToApiKeys = (rows: ApiKey[]): ApiKeys => {
   const sorted = [...rows].sort((a, b) => a.priority - b.priority);
   for (const row of sorted) {
     const list = result[row.providerId as ProviderId];
-    if (Array.isArray(list)) list.push({ id: row.id, name: row.name, key: row.key });
+    if (Array.isArray(list)) list.push({ id: row.id, name: row.name, key: row.key, ...(row.enabled === false && { enabled: false }) });
   }
   return result;
 };

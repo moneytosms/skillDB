@@ -1,42 +1,52 @@
 import type { ApiKeyList } from '../../store/useStore';
 import { classifyError, isRotatable } from './errors';
 
-export function parseKeys(keysInput: ApiKeyList | undefined): string[] {
+export type RotationPolicy = 'priority' | 'round-robin';
+export type KeyRef = { id: string; key: string };
+
+/** Enabled, non-empty keys in priority order. */
+export function parseKeys(keysInput: ApiKeyList | undefined): KeyRef[] {
   if (typeof keysInput === 'string') {
-    return keysInput.split(',').map((k) => k.trim()).filter((k) => k.length > 0);
+    return keysInput.split(',').map((k) => k.trim()).filter(Boolean).map((key) => ({ id: key, key }));
   }
   if (Array.isArray(keysInput)) {
     return keysInput
-      .map((k) => (typeof k === 'string' ? (k as string).trim() : (k.key || '').trim()))
-      .filter((k) => k.length > 0);
+      .filter((k) => k.enabled !== false)
+      .map((k) => ({ id: k.id, key: (k.key || '').trim() }))
+      .filter((k) => k.key.length > 0);
   }
   return [];
+}
+
+// In-memory per session; round-robin only needs to spread load, not survive reloads.
+const cursors = new Map<string, number>();
+
+export function orderKeys(providerName: string, keys: KeyRef[], policy: RotationPolicy = 'priority'): KeyRef[] {
+  if (policy !== 'round-robin' || keys.length < 2) return keys;
+  const start = cursors.get(providerName) ?? 0;
+  cursors.set(providerName, start + 1);
+  const i = start % keys.length;
+  return [...keys.slice(i), ...keys.slice(0, i)];
 }
 
 export async function executeWithRotation<T>(
   providerName: string,
   keysInput: ApiKeyList | undefined,
-  operation: (key: string) => Promise<T>,
-  keyOptional = false,
+  operation: (key: string, keyId: string) => Promise<T>,
+  opts: { keyOptional?: boolean; policy?: RotationPolicy } = {},
 ): Promise<T> {
   const keys = parseKeys(keysInput);
-  if (keys.length === 0 && keyOptional) return operation('');
+  if (keys.length === 0 && opts.keyOptional) return operation('', '');
   if (keys.length === 0) throw new Error(`No ${providerName.toUpperCase()} API key found. Please add it in settings.`);
 
-  // Shuffle the keys to balance load
-  const availableKeys = [...keys].sort(() => Math.random() - 0.5);
   let lastError: unknown = null;
-
-  for (const key of availableKeys) {
+  for (const { id, key } of orderKeys(providerName, keys, opts.policy)) {
     try {
-      return await operation(key);
+      return await operation(key, id);
     } catch (error) {
       lastError = error;
-      if (isRotatable(classifyError(error)) && availableKeys.length > 1) {
-        console.warn(`[${providerName}] Key hit a limit or was rejected, rotating to next key...`);
-        continue;
-      }
-      throw error;
+      if (!isRotatable(classifyError(error))) throw error;
+      console.warn(`[${providerName}] Key hit a limit or was rejected, trying the next key...`);
     }
   }
   throw lastError;

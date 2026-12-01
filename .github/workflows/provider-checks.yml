@@ -1,4 +1,4 @@
-name: CORS check
+name: Provider checks
 on:
   schedule:
     - cron: '0 6 * * 1'
@@ -16,3 +16,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/cors-check.mjs
+      - run: node scripts/link-check.mjs
+        if: always()

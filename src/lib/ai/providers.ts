@@ -36,6 +36,7 @@ export type ProviderDef = {
   setupSteps: string[]; // `{origin}` is replaced with this site's origin
   keyOptional?: boolean; // local servers run without a key
   editableBaseURL?: boolean;
+  authHeaders?: (key: string) => Record<string, string>; // for the model-list call; default Bearer
   make: (key: string, baseURL: string) => (modelId: string) => LanguageModel;
 };
 
@@ -50,6 +51,7 @@ export const PROVIDERS = {
     docsUrl: 'https://ai.google.dev/gemini-api/docs',
     freeTier: 'Free tier with daily limits.',
     setupSteps: ['Sign in to Google AI Studio.', 'Click "Create API key".', 'Paste the key below.'],
+    authHeaders: (key) => ({ 'x-goog-api-key': key }),
     make: (apiKey) => createGoogleGenerativeAI({ apiKey }),
   },
   openai: {
@@ -66,6 +68,11 @@ export const PROVIDERS = {
     keyUrl: 'https://platform.claude.com/settings/keys',
     docsUrl: 'https://platform.claude.com/docs',
     setupSteps: ['Sign in to the Claude platform and add credits.', 'Create an API key.', 'Paste the key below.'],
+    authHeaders: (key) => ({
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    }),
     // The SDK does not add this header itself; without it the browser call fails CORS.
     make: (apiKey) => createAnthropic({ apiKey, headers: { 'anthropic-dangerous-direct-browser-access': 'true' } }),
   },
@@ -186,13 +193,40 @@ export function getModel(provider: ProviderId, modelId: string, apiKey: string, 
 }
 
 /** Lists model ids from an OpenAI-compatible `/models` endpoint; also the connection test for local and custom servers. */
-export async function probeEndpoint(baseURL: string, key?: string): Promise<string[]> {
+export async function probeEndpoint(baseURL: string, key?: string, headers?: Record<string, string>): Promise<string[]> {
   const res = await corsAwareFetch(`${baseURL.replace(/\/+$/, '')}/models`, {
-    headers: key ? { Authorization: `Bearer ${key}` } : {},
+    headers: headers ?? (key ? { Authorization: `Bearer ${key}` } : {}),
   });
-  if (!res.ok) throw Object.assign(new Error(`The server answered HTTP ${res.status}.`), { status: res.status });
-  const body = (await res.json()) as { data?: { id: string }[] };
-  return (body.data ?? []).map((m) => m.id);
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 300);
+    throw Object.assign(new Error(`The server answered HTTP ${res.status}. ${detail}`.trim()), { status: res.status });
+  }
+  // OpenAI-style `{ data: [{ id }] }`; Gemini returns `{ models: [{ name }] }`.
+  const body = (await res.json()) as { data?: { id: string }[]; models?: { name: string }[] };
+  return body.data?.map((m) => m.id) ?? body.models?.map((m) => m.name) ?? [];
+}
+
+/** Test key: lists models with this key only (never user data). */
+export async function testKey(id: ProviderId, key: string, baseURL?: string): Promise<{ count: number; ms: number }> {
+  const def: ProviderDef = PROVIDERS[id];
+  const started = performance.now();
+  const models = await probeEndpoint(baseURL || def.baseURL, key, key ? def.authHeaders?.(key) : undefined);
+  return { count: models.length, ms: Math.round(performance.now() - started) };
+}
+
+const KEY_PREFIXES: [string, ProviderId | 'nvidia'][] = [
+  ['sk-ant-', 'anthropic'],
+  ['sk-or-', 'openrouter'],
+  ['gsk_', 'groq'],
+  ['AIza', 'gemini'],
+  ['nvapi-', 'nvidia'],
+  ['xai-', 'xai'],
+];
+
+/** Provider for an unambiguous key prefix; `null` when unknown or a bare `sk-` (OpenAI, DeepSeek and others share it). */
+export function detectProvider(key: string): ProviderId | 'nvidia' | null {
+  const k = key.trim();
+  return KEY_PREFIXES.find(([prefix]) => k.startsWith(prefix))?.[1] ?? null;
 }
 
 /** Chrome 142+ gates localhost behind a permission; names changed in 145, older one kept as alias. */

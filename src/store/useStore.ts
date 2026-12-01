@@ -11,6 +11,7 @@ import {
 } from '../lib/db';
 import type { Theme } from '../lib/theme';
 import { PROVIDER_IDS, type ProviderId } from '../lib/ai/providers';
+import type { RotationPolicy } from '../lib/ai/rotation';
 
 // shortcut: hand-kept suggestions, replaced by the live catalog in #16
 export const PROVIDER_MODELS: Record<ProviderId, string[]> = {
@@ -99,6 +100,7 @@ export type ApiKeyItem = {
   id: string;
   name: string;
   key: string;
+  enabled?: boolean; // missing means enabled
 };
 
 export type ApiKeyList = string | ApiKeyItem[];
@@ -112,6 +114,8 @@ export type AppPreferences = {
   aiProvider: ProviderId;
   aiModel: string;
   baseURLs?: Partial<Record<ProviderId, string>>;
+  rotation?: Partial<Record<ProviderId, RotationPolicy>>;
+  monthlyTokenBudget?: number; // per key, soft warning only
   displayName: string;
   pageSize: 'A4' | 'Letter';
   dateFormat: 'MMM yyyy' | 'MM/yyyy' | 'yyyy-MM';
