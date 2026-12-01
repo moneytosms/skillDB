@@ -253,8 +253,8 @@ function contentChecks(profile: ProfileData): AtsCheck[] {
   const firstExp = profile.experience[0];
   if (!bullets.length) {
     const fix = firstExp ? field(`experience/${firstExp.id}`, 'Add bullets') : undefined;
-    const ids = [...RULES.map((r) => [r.id, r.points] as const), ['bullet-tense', CONTENT_POINTS.tense] as const, ['bullet-repetition', CONTENT_POINTS.repetition] as const];
-    return ids.map(([id, pts]) => check('content', id, pts, 0, false, 'No experience bullets found. Add 3-5 bullets per role.', fix));
+    // One check for the whole group: every content rule needs bullets.
+    return [check('content', 'bullets-missing', GROUP_MAX.content, 0, false, 'No experience bullets found. Add 3-5 bullets per role.', fix)];
   }
 
   const issues = new Map(bullets.map((b) => [b.bulletId, lintBullet(b.text)]));

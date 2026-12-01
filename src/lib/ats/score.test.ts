@@ -319,10 +319,10 @@ describe('content group', () => {
     expect(c.fix?.target).toBe('experience/e1/bullets/b3');
   });
 
-  it('no bullets: every content check fails, fix points at the role', () => {
+  it('no bullets: one content check fails, fix points at the role', () => {
     const r = run(withProfile((pr) => (pr.experience = [exp({}, [])])));
     const content = r.checks.filter((c) => c.group === 'content');
-    expect(content).toHaveLength(8);
+    expect(content).toHaveLength(1);
     expect(content.every((c) => !c.passed && c.points === 0 && c.fix?.target === 'experience/e1')).toBe(true);
   });
 });
