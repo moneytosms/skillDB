@@ -8,7 +8,7 @@ export default function Profile() {
   const [activeTab, setActiveTab] = useState('magic');
 
   const tabs = [
-    { id: 'magic', label: '✨ Magic Import' },
+    { id: 'magic', label: 'Magic Import' },
     { id: 'personal', label: 'Personal Info' },
     { id: 'experience', label: 'Experience' },
     { id: 'projects', label: 'Projects' },
