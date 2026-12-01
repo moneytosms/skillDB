@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SectionKey } from '../parse/types';
 
 // Every field is required so the schemas stay valid for strict structured output
 // (OpenAI). Missing values are returned as "" or [].
@@ -132,3 +133,49 @@ export function tailoredResumeToJSON(resume: TailoredResume) {
 }
 
 export const bulletVariantsSchema = z.object({ variants: z.array(z.string()) });
+
+/** Parser section -> the extractedProfileSchema field the AI fills for it. */
+export const EXTRACT_SECTION_FIELD = {
+  profile: 'personalInfo',
+  experience: 'experience',
+  education: 'education',
+  projects: 'projects',
+  skills: 'skills',
+  misc: 'miscellaneous',
+} as const satisfies Record<SectionKey, keyof ExtractedProfile>;
+
+/** One-field slice of extractedProfileSchema, so a per-section call returns only that section. */
+export function extractSectionSchema(section: SectionKey) {
+  const field = EXTRACT_SECTION_FIELD[section];
+  return z.object({ [field]: extractedProfileSchema.shape[field] }) as z.ZodType<Partial<ExtractedProfile>>;
+}
+
+export const RECRUITER_CATEGORIES = ['Open source', 'Projects', 'Production experience', 'Skills'] as const;
+
+export const atsReviewSchema = z.object({
+  semanticMatch: z.object({
+    score: z.number().min(0).max(100),
+    summary: z.string(),
+    gaps: z.array(z.string()),
+  }),
+  suggestions: z.array(
+    z.object({
+      target: z.string(),
+      original: z.string(),
+      rewrite: z.string(),
+      why: z.string(),
+    }),
+  ),
+  recruiterView: z.object({
+    applies: z.boolean(),
+    categories: z.array(
+      z.object({
+        name: z.enum(RECRUITER_CATEGORIES),
+        rating: z.number().min(1).max(5),
+        note: z.string(),
+      }),
+    ),
+  }),
+});
+
+export type AtsReview = z.infer<typeof atsReviewSchema>;

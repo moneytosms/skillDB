@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Loader2, XCircle } from 'lucide-react';
-import { useStore, type GeneratedResume } from '../store/useStore';
+import { Check, Copy, Loader2, Square, XCircle } from 'lucide-react';
+import { useStore, type GeneratedResume, type ProfileData } from '../store/useStore';
 import { AtsView } from '../components/parse/AtsView';
+import { AiAtsReview } from '../components/ats/AiAtsReview';
+import { useHasModel } from '../components/NeedsModel';
+import { aiErrorMessage, rewriteBullet, useAI } from '../lib/ai';
 import { getPdf } from '../lib/db';
 import { parsePdf, parseResumeFile, type ParsedResume, type ParseProgress } from '../lib/parse';
 import { profileToResume } from '../lib/profile';
@@ -64,10 +67,82 @@ async function renderResume(template: string | undefined, options: RenderOptions
 
 const chipClass = 'text-xs px-2 py-0.5 rounded-full';
 
+const smallButton =
+  'inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg text-sm font-medium bg-secondary text-secondary-foreground border border-border hover:bg-accent disabled:opacity-50';
+
+/** `experience/<expId>/bullets/<bulletId>` -> the bullet and its role, or undefined for other targets. */
+function findBullet(profile: ProfileData, target: string) {
+  const m = /^experience\/([^/]+)\/bullets\/([^/]+)$/.exec(target);
+  const exp = m && profile.experience.find((e) => e.id === m[1]);
+  const bullet = exp?.bullets.find((b) => b.id === m![2]);
+  return exp && bullet ? { text: bullet.text, role: exp.role, company: exp.company } : undefined;
+}
+
+/** Three AI variants of one bullet, shown inline with copy buttons. Nothing is written to the store. */
+function RewriteWithAI({ bullet }: { bullet: { text: string; role: string; company: string } }) {
+  const { run, stop, running } = useAI();
+  const [variants, setVariants] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<number | null>(null);
+
+  const start = async () => {
+    setError(null);
+    try {
+      const result = await run((signal) => rewriteBullet(bullet.text, { role: bullet.role, company: bullet.company }, signal));
+      if (result) setVariants(result);
+    } catch (err) {
+      setError(aiErrorMessage(err));
+    }
+  };
+
+  const copy = async (text: string, i: number) => {
+    await navigator.clipboard.writeText(text);
+    setCopied(i);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex gap-2">
+        <button type="button" onClick={start} disabled={running} className={smallButton}>
+          {running && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Rewrite with AI
+        </button>
+        {running && (
+          <button type="button" onClick={stop} className={smallButton}>
+            <Square className="w-4 h-4" aria-hidden="true" /> Stop
+          </button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {variants && (
+        <ul className="flex flex-col gap-1.5" aria-label="AI rewrites">
+          {variants.map((v, i) => (
+            <li key={i} className="flex items-start gap-2 text-sm">
+              <span className="flex-1 min-w-0 break-words">{v}</span>
+              <button
+                type="button"
+                onClick={() => void copy(v, i)}
+                aria-label={copied === i ? 'Copied' : `Copy rewrite ${i + 1}`}
+                className="shrink-0 p-1.5 rounded-lg border border-border bg-secondary text-secondary-foreground hover:bg-accent"
+              >
+                {copied === i ? <Check className="w-4 h-4" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function Ats() {
   const navigate = useNavigate();
   const profile = useStore((s) => s.profile);
   const resumes = useStore((s) => s.resumes);
+  const canRewrite = useHasModel('rewrite');
   const [source, setSource] = useState<Source>('upload');
   const [parsed, setParsed] = useState<ParsedResume | null>(null);
   const [busy, setBusy] = useState(false);
@@ -126,7 +201,8 @@ export default function Ats() {
   const fixButton = (check: AtsCheck) => {
     const href = check.fix && fixHref(check.fix.target);
     if (!check.fix || !href) return null;
-    return (
+    const bullet = canRewrite && parsed && check.fix.kind === 'field' ? findBullet(parsed.profile, check.fix.target) : undefined;
+    const link = (
       <button
         type="button"
         onClick={() => navigate(href)}
@@ -134,6 +210,13 @@ export default function Ats() {
       >
         {check.fix.label}
       </button>
+    );
+    if (!bullet) return link;
+    return (
+      <div className="flex flex-col gap-2">
+        {link}
+        <RewriteWithAI bullet={bullet} />
+      </div>
     );
   };
 
@@ -355,6 +438,8 @@ export default function Ats() {
               </details>
             )}
           </section>
+
+          <AiAtsReview resumeText={parsed.lines.map((l) => l.text).join('\n')} jd={jd} profile={parsed.profile} />
 
           <AtsView parsed={parsed} />
         </>
