@@ -3,12 +3,120 @@ import { AlertTriangle, Download, HardDrive, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from '../../store/useStore';
 import { parseImport, type ImportPayload } from '../../lib/exportData';
+import {
+  chooseBackupFolder,
+  getSetting,
+  runAutoBackup,
+  setSetting,
+  supportsFolderBackup,
+  type BackupFolder,
+} from '../../lib/storageGuard';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ExportDialog } from '../../components/ExportDialog';
 import { SectionHeader } from './SectionHeader';
 
 const formatBytes = (n: number) =>
   n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(1)} GB`;
+
+const NAG_OPTIONS = [
+  { value: 7, label: '7 days' },
+  { value: 14, label: '14 days' },
+  { value: 30, label: '30 days' },
+  { value: 0, label: 'Never' },
+];
+
+function BackupSchedule() {
+  const folderSupported = supportsFolderBackup();
+  const [nagDays, setNagDays] = useState(14);
+  const [lastExportAt, setLastExportAt] = useState<string | undefined>(undefined);
+  const [folder, setFolder] = useState<BackupFolder | undefined>(undefined);
+  const [lastAutoBackupAt, setLastAutoBackupAt] = useState<string | undefined>(undefined);
+
+  const refresh = async () => {
+    const [days, last, dir, auto] = await Promise.all([
+      getSetting('backupNagDays', 14),
+      getSetting<string | undefined>('lastExportAt', undefined),
+      getSetting<BackupFolder | undefined>('backupDir', undefined),
+      getSetting<string | undefined>('lastAutoBackupAt', undefined),
+    ]);
+    setNagDays(days);
+    setLastExportAt(last);
+    setFolder(dir);
+    setLastAutoBackupAt(auto);
+  };
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  const changeNagDays = (value: number) => {
+    setNagDays(value);
+    void setSetting('backupNagDays', value);
+  };
+
+  const backUpNow = async () => {
+    const ok = await runAutoBackup();
+    await refresh();
+    if (ok) toast.success('Backup saved to the folder.');
+    else toast.error('Could not write to the folder. Choose it again.');
+  };
+
+  const chooseFolder = async () => {
+    try {
+      const handle = await chooseBackupFolder();
+      if (!handle) return;
+      await refresh();
+      await backUpNow();
+    } catch {
+      toast.error('Could not open the folder picker.');
+    }
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex flex-col gap-4 mb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+        <label htmlFor="backup-nag-days" className="font-medium">Remind me to back up every</label>
+        <select
+          id="backup-nag-days"
+          value={nagDays}
+          onChange={(e) => changeNagDays(Number(e.target.value))}
+          className="px-3 py-2 text-sm"
+        >
+          {NAG_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Last export: {lastExportAt ? new Date(lastExportAt).toLocaleString() : 'Never'}
+      </p>
+
+      {folderSupported && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-border pt-4">
+          <div className="text-sm">
+            <p className="font-medium">Automatic folder backup</p>
+            <p className="text-muted-foreground">
+              {folder ? `Folder: ${folder.name}` : 'No folder chosen. Pick a folder to save a backup automatically once a day.'}
+            </p>
+            {lastAutoBackupAt && (
+              <p className="text-muted-foreground">Last folder backup: {new Date(lastAutoBackupAt).toLocaleString()}</p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button onClick={chooseFolder} className="bg-secondary border border-border px-3 py-1.5 rounded-md hover:bg-accent text-sm font-medium shadow-sm">
+              Choose folder
+            </button>
+            {folder && (
+              <button onClick={backUpNow} className="bg-secondary border border-border px-3 py-1.5 rounded-md hover:bg-accent text-sm font-medium shadow-sm">
+                Back up now
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function StorageUsage() {
   const [estimate, setEstimate] = useState<StorageEstimate | null>(null);
@@ -121,6 +229,7 @@ export default function DataPrivacy() {
         <section aria-labelledby="backups-h">
           <h3 id="backups-h" className="font-medium mb-1">Backups</h3>
           <p className="text-sm text-muted-foreground mb-3">A snapshot of your vault is saved before every Magic Import. The last 10 are kept.</p>
+        <BackupSchedule />
         <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex flex-col items-start gap-2">
           {!(backups?.length > 0) ? (
             <p className="text-sm text-muted-foreground p-2">No backups yet. One is created automatically the first time you use Magic Import.</p>

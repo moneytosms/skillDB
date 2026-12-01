@@ -4,6 +4,7 @@ import App from './App.tsx';
 import './index.css';
 import {cleanupLegacy, migrateV1} from './lib/migrateV1';
 import {useStore} from './store/useStore';
+import {initStorageGuard} from './lib/storageGuard';
 
 const root = createRoot(document.getElementById('root')!);
 root.render(
@@ -22,6 +23,7 @@ const boot = async () => {
     await migrateV1();
     await cleanupLegacy();
     await useStore.getState().hydrate();
+    void initStorageGuard();
   } catch (err) {
     console.error('Failed to load data from IndexedDB', err);
   }

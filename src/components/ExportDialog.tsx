@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, Download } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { buildExport, DEFAULT_GROUPS, type ExportGroup } from '../lib/exportData';
+import { recordExport } from '../lib/storageGuard';
 
 type ExportDialogProps = {
   onClose: () => void;
@@ -33,6 +34,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    void recordExport();
     onClose();
   };
 
