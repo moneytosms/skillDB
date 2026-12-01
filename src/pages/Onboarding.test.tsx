@@ -30,7 +30,7 @@ const file = (text: string, name = 'resume.json') => new File([text], name, { ty
 describe('onboarding wizard', () => {
   it('takes a new user from a JSON Resume file to a populated vault without AI', async () => {
     renderWizard();
-    expect((screen.getByRole('button', { name: /import a pdf resume/i }) as HTMLButtonElement).disabled).toBe(true); // no model configured
+    expect((screen.getByRole('button', { name: /import a resume file/i }) as HTMLButtonElement).disabled).toBe(false); // works without a model
     await userEvent.upload(screen.getByLabelText(/choose a backup or json resume/i), file(JSON.stringify(sample)));
     expect(await screen.findByText('What skillDB found')).toBeTruthy();
     expect(screen.getByText(/Experience \(\d+\)/)).toBeTruthy();
