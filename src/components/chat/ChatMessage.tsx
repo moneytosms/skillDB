@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Copy, GitBranch, Pencil, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CoachToolName, CoachToolOutput, CoachUIMessage } from '../../lib/ai/coachTools';
-import { messageText } from '../../lib/chat/threads';
+import { parseAttachment } from '../../lib/chat/attachments';
 import { cn } from '../../lib/utils';
 import { ToolCallCard } from './ToolCallCard';
 import { Markdown } from './Markdown';
@@ -23,18 +23,31 @@ const actionClass =
 
 type ToolPart = { type: string; toolCallId: string; state: string; input?: unknown; output?: unknown };
 
+/** Message text without attachment parts. */
+const ownText = (message: CoachUIMessage) =>
+  message.parts.map((p) => (p.type === 'text' && !parseAttachment(p.text) ? p.text : '')).join('');
+
+function AttachmentChip({ name, text }: { name: string; text: string }) {
+  return (
+    <details className="text-xs bg-secondary text-secondary-foreground border border-border rounded-lg">
+      <summary className="cursor-pointer px-3 py-1.5">Attached: {name}</summary>
+      <pre className="max-h-48 overflow-auto whitespace-pre-wrap px-3 pb-2 font-mono">{text}</pre>
+    </details>
+  );
+}
+
 export function ChatMessage({ message, isLast, busy, onRegenerate, onEditResend, onBranch, onToolDecide }: ChatMessageProps) {
   const isUser = message.role === 'user';
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
 
   const copy = async () => {
-    await navigator.clipboard.writeText(messageText(message));
+    await navigator.clipboard.writeText(ownText(message));
     toast.success('Message copied');
   };
 
   const startEdit = () => {
-    setDraft(messageText(message));
+    setDraft(ownText(message));
     setEditing(true);
   };
 
@@ -90,6 +103,8 @@ export function ChatMessage({ message, isLast, busy, onRegenerate, onEditResend,
         >
           {message.parts.map((part, i) => {
             if (part.type === 'text') {
+              const file = parseAttachment(part.text);
+              if (file) return <AttachmentChip key={i} name={file.name} text={file.text} />;
               return isUser ? (
                 <p key={i} className="whitespace-pre-wrap text-sm">
                   {part.text}

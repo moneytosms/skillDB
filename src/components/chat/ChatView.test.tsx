@@ -25,6 +25,18 @@ vi.mock('../../lib/ai/taskModel', () => ({ taskModel: () => mockModel }));
 import { ChatView } from './ChatView';
 import { createThread, getThread, messageText } from '../../lib/chat/threads';
 import { db } from '../../lib/db';
+import { getPrompt } from '../../lib/ai/prompts';
+
+type PromptMessage = { role: string; content: unknown };
+const callPrompt = (i: number) => mockModel.doStreamCalls[i].prompt as unknown as PromptMessage[];
+const systemOf = (i: number) => String(callPrompt(i).find((m) => m.role === 'system')?.content ?? '');
+
+async function sendAndWait(text: string) {
+  fireEvent.change(screen.getByPlaceholderText('Type your answer, or ask a question...'), { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await screen.findByRole('button', { name: 'Stop' });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy(), { timeout: 3000 });
+}
 
 beforeEach(() => db.threads.clear());
 afterEach(cleanup);
@@ -77,5 +89,54 @@ describe('ChatView', () => {
     const branch = onSelectThread.mock.calls[0][0];
     expect(branch.id).not.toBe(thread.id);
     expect(branch.messages.map((m: { id: string }) => m.id)).toEqual(['u1']);
+  });
+
+  it('sends the preset prompt and picks up a profile toggle after mount', async () => {
+    const thread = await createThread('coach-salary', 'Salary negotiation');
+    render(<ChatView thread={thread} />);
+    expect(screen.getAllByText('Salary negotiation').length).toBeGreaterThan(0);
+
+    const start = mockModel.doStreamCalls.length;
+    await sendAndWait('First');
+    expect(systemOf(start)).toContain(getPrompt('coach-salary'));
+    expect(systemOf(start)).toContain('User profile (JSON');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include my profile' }));
+    await waitFor(async () => expect((await getThread(thread.id))?.includeProfile).toBe(false));
+    await sendAndWait('Second');
+    expect(systemOf(start + 1)).toContain(getPrompt('coach-salary'));
+    expect(systemOf(start + 1)).not.toContain('User profile (JSON');
+  });
+
+  it('switches the preset of an empty thread from a preset card', async () => {
+    const thread = await createThread('coach');
+    render(<ChatView thread={thread} />);
+    fireEvent.click(screen.getByRole('button', { name: /Technical drill/ }));
+    await waitFor(async () => expect((await getThread(thread.id))?.preset).toBe('coach-technical-drill'));
+
+    const start = mockModel.doStreamCalls.length;
+    await sendAndWait('Go');
+    expect(systemOf(start)).toContain(getPrompt('coach-technical-drill'));
+  });
+
+  it('sends attached file text to the model and shows it as a chip', async () => {
+    const thread = await createThread('coach');
+    render(<ChatView thread={thread} />);
+    const file = new File(['Staff Rust engineer, payments team'], 'job.txt', { type: 'text/plain' });
+    fireEvent.change(screen.getByTestId('attach-input'), { target: { files: [file] } });
+    expect(await screen.findByRole('button', { name: 'Remove job.txt' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Reading...')).toBeNull());
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false));
+
+    const start = mockModel.doStreamCalls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByRole('button', { name: 'Stop' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy(), { timeout: 3000 });
+
+    const prompt = JSON.stringify(callPrompt(start));
+    expect(prompt).toContain('Staff Rust engineer, payments team');
+    expect(prompt).toContain('See the attached file.');
+    expect(screen.getByText('Attached: job.txt')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove job.txt' })).toBeNull();
   });
 });

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { createThread, deleteThread, getThread, listThreads, updateThread, type Thread } from '../../lib/chat/threads';
 import { cn } from '../../lib/utils';
+import type { PromptDef } from '../../lib/ai/prompts';
+import { PresetPicker } from './PresetPicker';
 
 type ThreadListProps = {
   activeId?: string;
@@ -39,8 +41,8 @@ export function ThreadList({ activeId, refreshKey = 0, onSelect }: ThreadListPro
     if (fresh) onSelect(fresh);
   };
 
-  const newChat = async () => {
-    const thread = await createThread('coach');
+  const newChat = async (preset: PromptDef) => {
+    const thread = await createThread(preset.id, preset.id === 'coach' ? 'New chat' : preset.label);
     setQuery('');
     refresh();
     onSelect(thread);
@@ -72,14 +74,7 @@ export function ThreadList({ activeId, refreshKey = 0, onSelect }: ThreadListPro
 
   return (
     <div className="flex flex-col h-full min-h-0 gap-3 p-3">
-      <button
-        type="button"
-        onClick={() => void newChat()}
-        className="flex items-center justify-center gap-2 px-3 py-2 text-sm rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-      >
-        <Plus size={16} />
-        New chat
-      </button>
+      <PresetPicker onPick={(p) => void newChat(p)} />
       <input
         type="search"
         value={query}

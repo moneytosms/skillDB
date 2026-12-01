@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TaskModelSelector } from '../components/ModelSelector';
 import { NeedsModel, useHasModel } from '../components/NeedsModel';
 import { ChatView } from '../components/chat/ChatView';
@@ -14,16 +14,16 @@ export default function InterviewChat() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [listOpen, setListOpen] = useState(false);
 
+  // StrictMode runs effects twice; the ref keeps the first load from creating two threads.
+  const loaded = useRef(false);
   useEffect(() => {
-    let cancelled = false;
+    if (loaded.current) return;
+    loaded.current = true;
     (async () => {
       const [latest] = await listThreads();
       const next = latest ?? (await createThread('coach'));
-      if (!cancelled) setThread((t) => t ?? next);
+      setThread((t) => t ?? next);
     })();
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   const select = useCallback((t: Thread) => {
