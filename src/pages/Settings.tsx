@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useStore, AppPreferences, PROVIDER_MODELS, ApiKeyItem } from '../store/useStore';
-import { Download, Upload, Save, Shield, FileJson, Moon, Sun, Cpu, AlertTriangle, Plus, Trash2, Key, Eye, EyeOff } from 'lucide-react';
+import { Download, Upload, Save, Shield, FileJson, Monitor, Moon, Sun, Cpu, AlertTriangle, Plus, Trash2, Key, Eye, EyeOff } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
 import { parseImport, type ImportPayload } from '../lib/exportData';
@@ -114,21 +114,19 @@ export default function Settings() {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-medium">Theme</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Select light or dark interface.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Follow the system, or force light or dark.</p>
             </div>
-            <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg">
-              <button 
-                onClick={() => updatePreferences({ theme: 'light' })}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${preferences.theme === 'light' ? 'bg-white text-black shadow-sm' : 'text-gray-500 dark:text-gray-400'}`}
-              >
-                <Sun size={16} /> Light
-              </button>
-              <button 
-                onClick={() => updatePreferences({ theme: 'dark' })}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${preferences.theme === 'dark' ? 'bg-black text-white shadow-sm' : 'text-gray-500 dark:text-gray-400'}`}
-              >
-                <Moon size={16} /> Dark
-              </button>
+            <div className="flex items-center gap-2 bg-muted p-1 rounded-lg">
+              {([['system', Monitor, 'System'], ['light', Sun, 'Light'], ['dark', Moon, 'Dark']] as const).map(([value, Icon, label]) => (
+                <button
+                  key={value}
+                  onClick={() => updatePreferences({ theme: value })}
+                  aria-pressed={preferences.theme === value}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${preferences.theme === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}
+                >
+                  <Icon size={16} /> {label}
+                </button>
+              ))}
             </div>
           </div>
 

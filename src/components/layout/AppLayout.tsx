@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { LayoutDashboard, User, FileText, History, Settings, Menu, X, ChevronLeft, ChevronRight, MessageSquare } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { applyTheme } from '../../lib/theme';
 import { useStore } from '../../store/useStore';
 
 interface AppLayoutProps {
@@ -15,11 +16,12 @@ export function AppLayout({ children }: AppLayoutProps) {
   const location = useLocation();
 
   useEffect(() => {
-    if (preferences.theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    applyTheme(preferences.theme);
+    if (preferences.theme !== 'system') return;
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyTheme('system');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, [preferences.theme]);
 
   // Close sidebar on route change on mobile

@@ -9,6 +9,7 @@ import {
   saveProfile,
   saveResumes,
 } from '../lib/db';
+import type { Theme } from '../lib/theme';
 
 export const PROVIDER_MODELS = {
   gemini: ['gemini-3.1-pro-preview', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-pro-exp-02-05', 'gemini-2.0-flash', 'gemini-2.0-flash-lite-preview-02-05', 'gemini-1.5-pro', 'gemini-1.5-flash'],
@@ -99,7 +100,7 @@ export type ApiKeys = {
 };
 
 export type AppPreferences = {
-  theme: 'light' | 'dark';
+  theme: Theme;
   aiProvider: 'gemini' | 'groq' | 'openai' | 'anthropic';
   aiModel: string;
 };
@@ -213,7 +214,7 @@ export const useStore = create<State>()(
         groq: '',
       },
       preferences: {
-        theme: 'light',
+        theme: 'system',
         aiProvider: 'gemini',
         aiModel: 'gemini-2.5-pro',
       },
@@ -380,13 +381,7 @@ export const useStore = create<State>()(
 
       updatePreferences: (prefs) => 
         set((state) => {
-          const newPrefs = { ...state.preferences, ...prefs };
-          if (newPrefs.theme === 'dark') {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
-          }
-          return { preferences: newPrefs };
+          return { preferences: { ...state.preferences, ...prefs } };
         }),
 
       saveResume: (resume) =>
@@ -573,7 +568,7 @@ export const useStore = create<State>()(
             groq: '',
           },
           preferences: {
-            theme: 'light',
+            theme: 'system',
             aiProvider: 'gemini',
             aiModel: 'gemini-2.5-pro',
           },
