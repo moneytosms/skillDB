@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import { AppLayout } from './components/layout/AppLayout';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
@@ -10,6 +11,7 @@ import InterviewChat from './pages/InterviewChat';
 export default function App() {
   return (
     <BrowserRouter>
+      <Toaster richColors position="bottom-right" />
       <AppLayout>
         <Routes>
           <Route path="/" element={<Dashboard />} />

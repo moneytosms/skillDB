@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { ResumeTemplate, TemplateVariant, FontStyle } from '../components/ResumeTemplate';
 import { jsonToLatex } from '../lib/latexGenerator';
 import { useReactToPrint } from 'react-to-print';
+import { toast } from 'sonner';
 
 export default function ResumeBuilder() {
   const { profile, saveResume, apiKeys, preferences } = useStore();
@@ -103,7 +104,7 @@ export default function ResumeBuilder() {
       setGeneratedLatex(result);
       setShowLatexView(true);
     } catch (err: any) {
-      alert(err.message || 'LaTeX Generation failed');
+      toast.error(err.message || 'LaTeX Generation failed');
     } finally {
       setIsGeneratingLatex(false);
     }
@@ -254,7 +255,7 @@ export default function ResumeBuilder() {
                         setGeneratedMd(editedJson);
                         setIsEditingJson(false);
                      } catch(e) {
-                        alert("Invalid JSON data");
+                        toast.error("Invalid JSON data");
                      }
                    }}
                    className="text-xs bg-black text-white dark:bg-white dark:text-black px-3 py-1.5 rounded-md font-medium"
@@ -291,7 +292,7 @@ export default function ResumeBuilder() {
 
                     <button onClick={() => {
                         navigator.clipboard.writeText(generatedLatex);
-                        alert("LaTeX copied to clipboard!");
+                        toast.success("LaTeX copied to clipboard!");
                     }} className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 text-sm font-medium flex items-center gap-1"><FileText size={14} /> Copy LaTeX</button>
                   </div>
                 </div>
