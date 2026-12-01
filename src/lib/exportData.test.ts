@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildExport, decryptApiKeys, encryptApiKeys, maskApiKeys, parseImport, DEFAULT_GROUPS, type ExportState } from './exportData';
+import { buildExport, decryptApiKeys, encryptApiKeys, maskApiKeys, detectImport, detectImportText, DEFAULT_GROUPS, type ExportState } from './exportData';
 import { WrongPassphraseError } from './vault';
 import { DEFAULT_PREFERENCES, emptyApiKeys } from '../store/useStore';
 
@@ -59,31 +59,53 @@ describe('buildExport', () => {
   });
 });
 
-describe('parseImport', () => {
+const payloadOf = (json: unknown) => {
+  const result = detectImport(json);
+  if (result.kind === 'invalid') throw new Error(result.error);
+  return result.payload;
+};
+
+describe('detectImport', () => {
   it('accepts a v2 export', () => {
     const v2 = buildExport(state, DEFAULT_GROUPS);
-    const parsed = parseImport(JSON.parse(JSON.stringify(v2)));
+    const result = detectImport(JSON.parse(JSON.stringify(v2)));
+    expect(result.kind).toBe('skilldb');
+    const parsed = payloadOf(JSON.parse(JSON.stringify(v2)));
     expect(parsed.profile).toEqual(state.profile);
     expect(parsed.resumes).toEqual(state.resumes);
     expect(parsed.preferences).toEqual(state.preferences);
     expect(parsed.apiKeys).toBeUndefined();
   });
 
-  it('accepts the v1 shape', () => {
-    const v1 = { profile: state.profile, apiKeys: state.apiKeys, resumes: state.resumes, preferences: state.preferences };
-    const parsed = parseImport(v1);
-    expect(parsed.profile).toEqual(state.profile);
+  it('accepts the v1 shape and normalizes the profile', () => {
+    const oldProfile = { ...state.profile, experience: [{ id: 'e1', company: 'X', role: 'Dev', description: '- a\n- b' }] };
+    const v1 = { profile: oldProfile, apiKeys: state.apiKeys, resumes: state.resumes, preferences: state.preferences, extra: 1 };
+    const parsed = payloadOf(v1);
+    expect(parsed.profile?.experience[0].bullets.map((b) => b.text)).toEqual(['a', 'b']);
+    expect(parsed.profile?.experience[0]).not.toHaveProperty('description');
     expect(parsed.apiKeys).toEqual(state.apiKeys);
     expect(parsed.resumes).toEqual(state.resumes);
   });
 
-  it('rejects garbage', () => {
-    expect(() => parseImport(null)).toThrow('Not a skillDB export');
-    expect(() => parseImport('hello')).toThrow('Not a skillDB export');
-    expect(() => parseImport([1, 2, 3])).toThrow('Not a skillDB export');
-    expect(() => parseImport({ foo: 'bar' })).toThrow('Not a skillDB export');
-    expect(() => parseImport({ format: 'skilldb', version: 2, data: {} })).toThrow('Not a skillDB export');
-    expect(() => parseImport({ profile: 'not-an-object' })).toThrow('Not a skillDB export');
+  it('accepts JSON Resume', () => {
+    const result = detectImport({ basics: { name: 'Ada' }, work: [{ name: 'X', position: 'Dev', highlights: ['Shipped'] }] });
+    expect(result.kind).toBe('json-resume');
+    const parsed = payloadOf({ basics: { name: 'Ada' }, work: [{ name: 'X', position: 'Dev', highlights: ['Shipped'] }] });
+    expect(parsed.profile?.personalInfo.name).toBe('Ada');
+    expect(parsed.profile?.experience[0]).toMatchObject({ company: 'X', role: 'Dev' });
+  });
+
+  it('rejects garbage with a specific error', () => {
+    const NOT = 'This JSON is not a skillDB export or JSON Resume';
+    expect(detectImport(null)).toEqual({ kind: 'invalid', error: NOT });
+    expect(detectImport('hello')).toEqual({ kind: 'invalid', error: NOT });
+    expect(detectImport([1, 2, 3])).toEqual({ kind: 'invalid', error: NOT });
+    expect(detectImport({ foo: 'bar' })).toEqual({ kind: 'invalid', error: NOT });
+    expect(detectImport({ format: 'skilldb', version: 2, data: {} })).toEqual({ kind: 'invalid', error: NOT });
+    expect(detectImport({ profile: 'not-an-object' })).toEqual({ kind: 'invalid', error: NOT });
+    expect(detectImport({ profile: { experience: 'nope' } })).toEqual({ kind: 'invalid', error: NOT });
+    expect(detectImport({ format: 'skilldb', version: 3, data: { profile: {} } })).toEqual({ kind: 'invalid', error: 'Unsupported skillDB export version 3' });
+    expect(detectImportText('{not json')).toEqual({ kind: 'invalid', error: 'This file is not JSON' });
   });
 });
 
@@ -97,7 +119,7 @@ describe('encrypted API key export', () => {
     expect(text).not.toContain(SECRET);
     expect(file.data.apiKeys).toBeUndefined();
 
-    const parsed = parseImport(JSON.parse(text));
+    const parsed = payloadOf(JSON.parse(text));
     expect(parsed.apiKeys).toBeUndefined();
     expect(parsed.apiKeysEncrypted).toBeDefined();
     const keys = await decryptApiKeys(parsed.apiKeysEncrypted!, 'export pass');
