@@ -36,12 +36,12 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="bg-card border border-border rounded-xl p-6 shadow-lg max-w-md w-full"
+        className="bg-popover text-popover-foreground border border-border rounded-xl p-6 shadow-lg max-w-md w-full"
       >
         <h2 id="confirm-dialog-title" className="text-lg font-semibold mb-2">
           {title}

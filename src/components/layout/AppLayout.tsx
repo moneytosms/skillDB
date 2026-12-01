@@ -55,7 +55,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       {/* Mobile Sidebar Overlay */}
       {isMobileSidebarOpen && (
         <div
-          className="md:hidden fixed inset-0 bg-foreground/50 z-40"
+          className="md:hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}

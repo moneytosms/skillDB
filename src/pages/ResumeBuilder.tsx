@@ -397,7 +397,7 @@ export default function ResumeBuilder() {
 
       {/* History Modal */}
       {showHistory && (
-        <div className="fixed inset-0 bg-foreground/50 z-50 flex justify-end">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-50 flex justify-end">
           <div className="bg-card w-[400px] h-full shadow-2xl flex flex-col border-l border-border">
             <div className="p-4 border-b border-border flex justify-between items-center">
               <h2 className="font-semibold flex items-center gap-2 text-foreground"><History size={18} /> Generated Resumes</h2>

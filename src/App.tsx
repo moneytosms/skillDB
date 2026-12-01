@@ -11,7 +11,7 @@ import InterviewChat from './pages/InterviewChat';
 export default function App() {
   return (
     <BrowserRouter>
-      <Toaster richColors position="bottom-right" />
+      <Toaster richColors position="bottom-right" toastOptions={{ className: "!bg-popover !text-popover-foreground !border-border backdrop-blur-md" }} />
       <AppLayout>
         <Routes>
           <Route path="/" element={<Dashboard />} />
