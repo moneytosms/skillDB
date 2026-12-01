@@ -1,0 +1,662 @@
+{
+  "state": {
+    "profile": {
+      "personalInfo": {
+        "name": "Priya Raman",
+        "email": "priya.raman@example.com",
+        "phone": "+1 415 555 0134",
+        "location": "San Francisco, CA",
+        "website": "https://priya.dev",
+        "linkedin": "https://linkedin.com/in/priyaraman",
+        "github": "https://github.com/priyaraman",
+        "leetcode": "https://leetcode.com/priyaraman",
+        "codeforces": "",
+        "summary": "Backend engineer with 5 years building payment and data platforms."
+      },
+      "experience": [
+        {
+          "id": "exp-1",
+          "company": "Stripe",
+          "role": "Senior Software Engineer",
+          "startDate": "2022-03",
+          "endDate": "",
+          "current": true,
+          "description": "- Led migration of ledger service to Go, cutting p99 latency 40%\n- Mentored 4 engineers"
+        },
+        {
+          "id": "exp-2",
+          "company": "Razorpay",
+          "role": "Software Engineer",
+          "startDate": "2019-07",
+          "endDate": "2022-02",
+          "current": false,
+          "description": "- Built reconciliation pipeline processing 20M txns/day\n- Owned on-call rotation tooling"
+        }
+      ],
+      "projects": [
+        {
+          "id": "proj-1",
+          "name": "pgqueue",
+          "description": "Postgres-backed job queue with exactly-once semantics.",
+          "technologies": [
+            "Go",
+            "PostgreSQL",
+            "Docker"
+          ],
+          "link": "https://github.com/priyaraman/pgqueue"
+        }
+      ],
+      "education": [
+        {
+          "id": "edu-1",
+          "institution": "IIT Madras",
+          "degree": "B.Tech Computer Science",
+          "startDate": "2015-07",
+          "endDate": "2019-05",
+          "current": false,
+          "cgpa": "8.9"
+        }
+      ],
+      "skills": [
+        {
+          "id": "sk-1",
+          "category": "Languages",
+          "items": [
+            "Go",
+            "Python",
+            "TypeScript"
+          ]
+        },
+        {
+          "id": "sk-2",
+          "category": "Infra",
+          "items": [
+            "Kubernetes",
+            "Terraform",
+            "AWS"
+          ]
+        }
+      ],
+      "miscellaneous": [
+        {
+          "id": "misc-1",
+          "type": "Award",
+          "title": "Spot Award",
+          "subtitle": "Stripe",
+          "date": "2023",
+          "description": "For incident response on ledger outage."
+        }
+      ]
+    },
+    "apiKeys": {
+      "gemini": "k1,k2",
+      "openai": [
+        {
+          "id": "oa-1",
+          "name": "Personal",
+          "key": "sk-proj-aaa111"
+        },
+        {
+          "id": "oa-2",
+          "name": "Work",
+          "key": "sk-proj-bbb222"
+        }
+      ],
+      "anthropic": "",
+      "groq": [
+        {
+          "id": "gq-1",
+          "name": "Legacy Key",
+          "key": "gsk_ccc333"
+        }
+      ]
+    },
+    "resumes": [
+      {
+        "id": "res-2",
+        "jobDescription": "Staff Backend Engineer at Plaid",
+        "content": "{\"personalInfo\": {\"name\": \"Priya Raman\", \"email\": \"priya.raman@example.com\", \"phone\": \"+1 415 555 0134\", \"location\": \"San Francisco, CA\", \"website\": \"https://priya.dev\", \"linkedin\": \"https://linkedin.com/in/priyaraman\", \"github\": \"https://github.com/priyaraman\", \"leetcode\": \"https://leetcode.com/priyaraman\", \"codeforces\": \"\", \"summary\": \"Backend engineer with 5 years building payment and data platforms.\"}, \"experience\": [{\"id\": \"exp-1\", \"company\": \"Stripe\", \"role\": \"Senior Software Engineer\", \"startDate\": \"2022-03\", \"endDate\": \"\", \"current\": true, \"description\": \"- Led migration of ledger service to Go, cutting p99 latency 40%\\n- Mentored 4 engineers\"}, {\"id\": \"exp-2\", \"company\": \"Razorpay\", \"role\": \"Software Engineer\", \"startDate\": \"2019-07\", \"endDate\": \"2022-02\", \"current\": false, \"description\": \"- Built reconciliation pipeline processing 20M txns/day\\n- Owned on-call rotation tooling\"}]}",
+        "createdAt": "2026-05-20T09:30:00.000Z"
+      },
+      {
+        "id": "res-1",
+        "jobDescription": "Senior Go Engineer at Monzo",
+        "content": "{\"personalInfo\": {\"name\": \"Priya Raman\", \"email\": \"priya.raman@example.com\", \"phone\": \"+1 415 555 0134\", \"location\": \"San Francisco, CA\", \"website\": \"https://priya.dev\", \"linkedin\": \"https://linkedin.com/in/priyaraman\", \"github\": \"https://github.com/priyaraman\", \"leetcode\": \"https://leetcode.com/priyaraman\", \"codeforces\": \"\", \"summary\": \"Backend engineer with 5 years building payment and data platforms.\"}, \"skills\": [{\"id\": \"sk-1\", \"category\": \"Languages\", \"items\": [\"Go\", \"Python\", \"TypeScript\"]}, {\"id\": \"sk-2\", \"category\": \"Infra\", \"items\": [\"Kubernetes\", \"Terraform\", \"AWS\"]}]}",
+        "createdAt": "2026-04-02T14:00:00.000Z"
+      }
+    ],
+    "preferences": {
+      "theme": "dark",
+      "aiProvider": "openai",
+      "aiModel": "gpt-4o"
+    },
+    "backups": [
+      {
+        "id": "backup-0",
+        "timestamp": "2026-06-10T10:00:00.000Z",
+        "profile": {
+          "personalInfo": {
+            "name": "Priya Raman",
+            "email": "priya.raman@example.com",
+            "phone": "+1 415 555 0134",
+            "location": "San Francisco, CA",
+            "website": "https://priya.dev",
+            "linkedin": "https://linkedin.com/in/priyaraman",
+            "github": "https://github.com/priyaraman",
+            "leetcode": "https://leetcode.com/priyaraman",
+            "codeforces": "",
+            "summary": "Backup 0 summary"
+          },
+          "experience": [
+            {
+              "id": "exp-1",
+              "company": "Stripe",
+              "role": "Senior Software Engineer",
+              "startDate": "2022-03",
+              "endDate": "",
+              "current": true,
+              "description": "- Led migration of ledger service to Go, cutting p99 latency 40%\n- Mentored 4 engineers"
+            },
+            {
+              "id": "exp-2",
+              "company": "Razorpay",
+              "role": "Software Engineer",
+              "startDate": "2019-07",
+              "endDate": "2022-02",
+              "current": false,
+              "description": "- Built reconciliation pipeline processing 20M txns/day\n- Owned on-call rotation tooling"
+            }
+          ],
+          "projects": [
+            {
+              "id": "proj-1",
+              "name": "pgqueue",
+              "description": "Postgres-backed job queue with exactly-once semantics.",
+              "technologies": [
+                "Go",
+                "PostgreSQL",
+                "Docker"
+              ],
+              "link": "https://github.com/priyaraman/pgqueue"
+            }
+          ],
+          "education": [
+            {
+              "id": "edu-1",
+              "institution": "IIT Madras",
+              "degree": "B.Tech Computer Science",
+              "startDate": "2015-07",
+              "endDate": "2019-05",
+              "current": false,
+              "cgpa": "8.9"
+            }
+          ],
+          "skills": [
+            {
+              "id": "sk-1",
+              "category": "Languages",
+              "items": [
+                "Go",
+                "Python",
+                "TypeScript"
+              ]
+            },
+            {
+              "id": "sk-2",
+              "category": "Infra",
+              "items": [
+                "Kubernetes",
+                "Terraform",
+                "AWS"
+              ]
+            }
+          ],
+          "miscellaneous": [
+            {
+              "id": "misc-1",
+              "type": "Award",
+              "title": "Spot Award",
+              "subtitle": "Stripe",
+              "date": "2023",
+              "description": "For incident response on ledger outage."
+            }
+          ]
+        }
+      },
+      {
+        "id": "backup-1",
+        "timestamp": "2026-05-11T10:00:00.000Z",
+        "profile": {
+          "personalInfo": {
+            "name": "Priya Raman",
+            "email": "priya.raman@example.com",
+            "phone": "+1 415 555 0134",
+            "location": "San Francisco, CA",
+            "website": "https://priya.dev",
+            "linkedin": "https://linkedin.com/in/priyaraman",
+            "github": "https://github.com/priyaraman",
+            "leetcode": "https://leetcode.com/priyaraman",
+            "codeforces": "",
+            "summary": "Backup 1 summary"
+          },
+          "experience": [
+            {
+              "id": "exp-1",
+              "company": "Stripe",
+              "role": "Senior Software Engineer",
+              "startDate": "2022-03",
+              "endDate": "",
+              "current": true,
+              "description": "- Led migration of ledger service to Go, cutting p99 latency 40%\n- Mentored 4 engineers"
+            }
+          ],
+          "projects": [
+            {
+              "id": "proj-1",
+              "name": "pgqueue",
+              "description": "Postgres-backed job queue with exactly-once semantics.",
+              "technologies": [
+                "Go",
+                "PostgreSQL",
+                "Docker"
+              ],
+              "link": "https://github.com/priyaraman/pgqueue"
+            }
+          ],
+          "education": [
+            {
+              "id": "edu-1",
+              "institution": "IIT Madras",
+              "degree": "B.Tech Computer Science",
+              "startDate": "2015-07",
+              "endDate": "2019-05",
+              "current": false,
+              "cgpa": "8.9"
+            }
+          ],
+          "skills": [
+            {
+              "id": "sk-1",
+              "category": "Languages",
+              "items": [
+                "Go",
+                "Python",
+                "TypeScript"
+              ]
+            },
+            {
+              "id": "sk-2",
+              "category": "Infra",
+              "items": [
+                "Kubernetes",
+                "Terraform",
+                "AWS"
+              ]
+            }
+          ],
+          "miscellaneous": [
+            {
+              "id": "misc-1",
+              "type": "Award",
+              "title": "Spot Award",
+              "subtitle": "Stripe",
+              "date": "2023",
+              "description": "For incident response on ledger outage."
+            }
+          ]
+        }
+      },
+      {
+        "id": "backup-2",
+        "timestamp": "2026-04-12T10:00:00.000Z",
+        "profile": {
+          "personalInfo": {
+            "name": "Priya Raman",
+            "email": "priya.raman@example.com",
+            "phone": "+1 415 555 0134",
+            "location": "San Francisco, CA",
+            "website": "https://priya.dev",
+            "linkedin": "https://linkedin.com/in/priyaraman",
+            "github": "https://github.com/priyaraman",
+            "leetcode": "https://leetcode.com/priyaraman",
+            "codeforces": "",
+            "summary": "Backup 2 summary"
+          },
+          "experience": [
+            {
+              "id": "exp-1",
+              "company": "Stripe",
+              "role": "Senior Software Engineer",
+              "startDate": "2022-03",
+              "endDate": "",
+              "current": true,
+              "description": "- Led migration of ledger service to Go, cutting p99 latency 40%\n- Mentored 4 engineers"
+            },
+            {
+              "id": "exp-2",
+              "company": "Razorpay",
+              "role": "Software Engineer",
+              "startDate": "2019-07",
+              "endDate": "2022-02",
+              "current": false,
+              "description": "- Built reconciliation pipeline processing 20M txns/day\n- Owned on-call rotation tooling"
+            }
+          ],
+          "projects": [
+            {
+              "id": "proj-1",
+              "name": "pgqueue",
+              "description": "Postgres-backed job queue with exactly-once semantics.",
+              "technologies": [
+                "Go",
+                "PostgreSQL",
+                "Docker"
+              ],
+              "link": "https://github.com/priyaraman/pgqueue"
+            }
+          ],
+          "education": [
+            {
+              "id": "edu-1",
+              "institution": "IIT Madras",
+              "degree": "B.Tech Computer Science",
+              "startDate": "2015-07",
+              "endDate": "2019-05",
+              "current": false,
+              "cgpa": "8.9"
+            }
+          ],
+          "skills": [
+            {
+              "id": "sk-1",
+              "category": "Languages",
+              "items": [
+                "Go",
+                "Python",
+                "TypeScript"
+              ]
+            },
+            {
+              "id": "sk-2",
+              "category": "Infra",
+              "items": [
+                "Kubernetes",
+                "Terraform",
+                "AWS"
+              ]
+            }
+          ],
+          "miscellaneous": [
+            {
+              "id": "misc-1",
+              "type": "Award",
+              "title": "Spot Award",
+              "subtitle": "Stripe",
+              "date": "2023",
+              "description": "For incident response on ledger outage."
+            }
+          ]
+        }
+      },
+      {
+        "id": "backup-3",
+        "timestamp": "2026-03-13T10:00:00.000Z",
+        "profile": {
+          "personalInfo": {
+            "name": "Priya Raman",
+            "email": "priya.raman@example.com",
+            "phone": "+1 415 555 0134",
+            "location": "San Francisco, CA",
+            "website": "https://priya.dev",
+            "linkedin": "https://linkedin.com/in/priyaraman",
+            "github": "https://github.com/priyaraman",
+            "leetcode": "https://leetcode.com/priyaraman",
+            "codeforces": "",
+            "summary": "Backup 3 summary"
+          },
+          "experience": [
+            {
+              "id": "exp-1",
+              "company": "Stripe",
+              "role": "Senior Software Engineer",
+              "startDate": "2022-03",
+              "endDate": "",
+              "current": true,
+              "description": "- Led migration of ledger service to Go, cutting p99 latency 40%\n- Mentored 4 engineers"
+            }
+          ],
+          "projects": [
+            {
+              "id": "proj-1",
+              "name": "pgqueue",
+              "description": "Postgres-backed job queue with exactly-once semantics.",
+              "technologies": [
+                "Go",
+                "PostgreSQL",
+                "Docker"
+              ],
+              "link": "https://github.com/priyaraman/pgqueue"
+            }
+          ],
+          "education": [
+            {
+              "id": "edu-1",
+              "institution": "IIT Madras",
+              "degree": "B.Tech Computer Science",
+              "startDate": "2015-07",
+              "endDate": "2019-05",
+              "current": false,
+              "cgpa": "8.9"
+            }
+          ],
+          "skills": [
+            {
+              "id": "sk-1",
+              "category": "Languages",
+              "items": [
+                "Go",
+                "Python",
+                "TypeScript"
+              ]
+            },
+            {
+              "id": "sk-2",
+              "category": "Infra",
+              "items": [
+                "Kubernetes",
+                "Terraform",
+                "AWS"
+              ]
+            }
+          ],
+          "miscellaneous": [
+            {
+              "id": "misc-1",
+              "type": "Award",
+              "title": "Spot Award",
+              "subtitle": "Stripe",
+              "date": "2023",
+              "description": "For incident response on ledger outage."
+            }
+          ]
+        }
+      },
+      {
+        "id": "backup-4",
+        "timestamp": "2026-02-14T10:00:00.000Z",
+        "profile": {
+          "personalInfo": {
+            "name": "Priya Raman",
+            "email": "priya.raman@example.com",
+            "phone": "+1 415 555 0134",
+            "location": "San Francisco, CA",
+            "website": "https://priya.dev",
+            "linkedin": "https://linkedin.com/in/priyaraman",
+            "github": "https://github.com/priyaraman",
+            "leetcode": "https://leetcode.com/priyaraman",
+            "codeforces": "",
+            "summary": "Backup 4 summary"
+          },
+          "experience": [
+            {
+              "id": "exp-1",
+              "company": "Stripe",
+              "role": "Senior Software Engineer",
+              "startDate": "2022-03",
+              "endDate": "",
+              "current": true,
+              "description": "- Led migration of ledger service to Go, cutting p99 latency 40%\n- Mentored 4 engineers"
+            },
+            {
+              "id": "exp-2",
+              "company": "Razorpay",
+              "role": "Software Engineer",
+              "startDate": "2019-07",
+              "endDate": "2022-02",
+              "current": false,
+              "description": "- Built reconciliation pipeline processing 20M txns/day\n- Owned on-call rotation tooling"
+            }
+          ],
+          "projects": [
+            {
+              "id": "proj-1",
+              "name": "pgqueue",
+              "description": "Postgres-backed job queue with exactly-once semantics.",
+              "technologies": [
+                "Go",
+                "PostgreSQL",
+                "Docker"
+              ],
+              "link": "https://github.com/priyaraman/pgqueue"
+            }
+          ],
+          "education": [
+            {
+              "id": "edu-1",
+              "institution": "IIT Madras",
+              "degree": "B.Tech Computer Science",
+              "startDate": "2015-07",
+              "endDate": "2019-05",
+              "current": false,
+              "cgpa": "8.9"
+            }
+          ],
+          "skills": [
+            {
+              "id": "sk-1",
+              "category": "Languages",
+              "items": [
+                "Go",
+                "Python",
+                "TypeScript"
+              ]
+            },
+            {
+              "id": "sk-2",
+              "category": "Infra",
+              "items": [
+                "Kubernetes",
+                "Terraform",
+                "AWS"
+              ]
+            }
+          ],
+          "miscellaneous": [
+            {
+              "id": "misc-1",
+              "type": "Award",
+              "title": "Spot Award",
+              "subtitle": "Stripe",
+              "date": "2023",
+              "description": "For incident response on ledger outage."
+            }
+          ]
+        }
+      },
+      {
+        "id": "backup-5",
+        "timestamp": "2026-01-15T10:00:00.000Z",
+        "profile": {
+          "personalInfo": {
+            "name": "Priya Raman",
+            "email": "priya.raman@example.com",
+            "phone": "+1 415 555 0134",
+            "location": "San Francisco, CA",
+            "website": "https://priya.dev",
+            "linkedin": "https://linkedin.com/in/priyaraman",
+            "github": "https://github.com/priyaraman",
+            "leetcode": "https://leetcode.com/priyaraman",
+            "codeforces": "",
+            "summary": "Backup 5 summary"
+          },
+          "experience": [
+            {
+              "id": "exp-1",
+              "company": "Stripe",
+              "role": "Senior Software Engineer",
+              "startDate": "2022-03",
+              "endDate": "",
+              "current": true,
+              "description": "- Led migration of ledger service to Go, cutting p99 latency 40%\n- Mentored 4 engineers"
+            }
+          ],
+          "projects": [
+            {
+              "id": "proj-1",
+              "name": "pgqueue",
+              "description": "Postgres-backed job queue with exactly-once semantics.",
+              "technologies": [
+                "Go",
+                "PostgreSQL",
+                "Docker"
+              ],
+              "link": "https://github.com/priyaraman/pgqueue"
+            }
+          ],
+          "education": [
+            {
+              "id": "edu-1",
+              "institution": "IIT Madras",
+              "degree": "B.Tech Computer Science",
+              "startDate": "2015-07",
+              "endDate": "2019-05",
+              "current": false,
+              "cgpa": "8.9"
+            }
+          ],
+          "skills": [
+            {
+              "id": "sk-1",
+              "category": "Languages",
+              "items": [
+                "Go",
+                "Python",
+                "TypeScript"
+              ]
+            },
+            {
+              "id": "sk-2",
+              "category": "Infra",
+              "items": [
+                "Kubernetes",
+                "Terraform",
+                "AWS"
+              ]
+            }
+          ],
+          "miscellaneous": [
+            {
+              "id": "misc-1",
+              "type": "Award",
+              "title": "Spot Award",
+              "subtitle": "Stripe",
+              "date": "2023",
+              "description": "For incident response on ledger outage."
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "version": 0
+}

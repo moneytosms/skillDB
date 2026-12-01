@@ -1,6 +1,14 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
+import {
+  loadAll,
+  MAX_BACKUPS,
+  saveApiKeys,
+  saveBackups,
+  savePreferences,
+  saveProfile,
+  saveResumes,
+} from '../lib/db';
 
 export const PROVIDER_MODELS = {
   gemini: ['gemini-3.1-pro-preview', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-pro-exp-02-05', 'gemini-2.0-flash', 'gemini-2.0-flash-lite-preview-02-05', 'gemini-1.5-pro', 'gemini-1.5-flash'],
@@ -156,6 +164,7 @@ interface State {
   restoreBackup: (id: string) => void;
   deleteBackup: (id: string) => void;
   resetStore: () => void;
+  hydrate: () => Promise<void>;
 }
 
 const defaultPersonalInfo: PersonalInfo = {
@@ -188,7 +197,6 @@ const moveItem = <T extends { id: string }>(array: T[], id: string, direction: '
 };
 
 export const useStore = create<State>()(
-  persist(
     (set) => ({
       profile: {
         personalInfo: defaultPersonalInfo,
@@ -530,7 +538,7 @@ export const useStore = create<State>()(
             timestamp: new Date().toISOString(),
             profile: JSON.parse(JSON.stringify(state.profile))
           };
-          const newBackups = [newBackup, ...(state.backups || [])].slice(0, 5); // Keep max 5
+          const newBackups = [newBackup, ...(state.backups || [])].slice(0, MAX_BACKUPS);
           return { backups: newBackups };
         }),
         
@@ -572,9 +580,55 @@ export const useStore = create<State>()(
           resumes: [],
           backups: [],
         })),
+
+      hydrate: async () => {
+        const data = await loadAll();
+        hydrating = true;
+        try {
+          set((state) => ({
+            profile: data.profile ? { ...state.profile, ...data.profile } : state.profile,
+            apiKeys: data.apiKeys,
+            resumes: data.resumes,
+            preferences: data.preferences ? { ...state.preferences, ...data.preferences } : state.preferences,
+            backups: data.backups,
+          }));
+        } finally {
+          hydrating = false;
+        }
+      },
     }),
-    {
-      name: 'skilldb-storage',
-    }
-  )
 );
+
+let hydrating = false;
+let writeQueue: Promise<unknown> = Promise.resolve();
+
+const enqueue = (write: () => Promise<unknown>) => {
+  writeQueue = writeQueue.then(write).catch((err) => console.error('Failed to persist to IndexedDB', err));
+};
+
+/** Resolves once all pending Dexie writes have settled. */
+export const whenPersisted = () => writeQueue.then(() => undefined);
+
+useStore.subscribe((state, prev) => {
+  if (hydrating) return;
+  if (state.profile !== prev.profile) {
+    const profile = state.profile;
+    enqueue(() => saveProfile(profile));
+  }
+  if (state.apiKeys !== prev.apiKeys) {
+    const apiKeys = state.apiKeys;
+    enqueue(() => saveApiKeys(apiKeys));
+  }
+  if (state.resumes !== prev.resumes) {
+    const resumes = state.resumes;
+    enqueue(() => saveResumes(resumes));
+  }
+  if (state.preferences !== prev.preferences) {
+    const preferences = state.preferences;
+    enqueue(() => savePreferences(preferences));
+  }
+  if (state.backups !== prev.backups) {
+    const backups = state.backups;
+    enqueue(() => saveBackups(backups));
+  }
+});
