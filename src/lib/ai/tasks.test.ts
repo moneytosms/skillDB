@@ -74,3 +74,23 @@ describe('rewriteBullet', () => {
     expect(gen.mock.calls[0][0].prompt).toContain('Acme');
   });
 });
+
+describe('prompt overrides', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useProvider('gemini');
+  });
+
+  it('sends the default system prompt when nothing is overridden', async () => {
+    gen.mockResolvedValueOnce({ output: { variants: ['Led A'] }, totalUsage: usage } as never);
+    await rewriteBullet('helped', { role: '', company: '' });
+    expect(gen.mock.calls[0][0].instructions).toBe('You are an expert resume editor. Output only strict JSON.');
+  });
+
+  it('sends the user override as instructions', async () => {
+    useStore.getState().updatePreferences({ prompts: { rewrite: 'X' } });
+    gen.mockResolvedValueOnce({ output: { variants: ['Led A'] }, totalUsage: usage } as never);
+    await rewriteBullet('helped', { role: '', company: '' });
+    expect(gen.mock.calls[0][0].instructions).toBe('X');
+  });
+});

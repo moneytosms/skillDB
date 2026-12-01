@@ -82,7 +82,23 @@ Prepare the user for a specific job. Ask them to paste the job description if it
   { id: 'extract-section', label: 'Section fill (AI parse)', group: 'task', description: 'Fills sections the local parser missed.', default: 'You are an expert resume parser. Output only strict JSON.' },
   { id: 'tailor', label: 'Tailor resume', group: 'task', description: 'Tailors the vault to a job description.', default: 'You are an expert technical resume writer. Output only strict JSON.' },
   { id: 'rewrite', label: 'Bullet rewrite', group: 'task', description: 'Suggests stronger bullet variants.', default: 'You are an expert resume editor. Output only strict JSON.' },
-  { id: 'ats-review', label: 'AI ATS review', group: 'task', description: 'Recruiter-style resume review.', default: 'You are a senior technical recruiter reviewing a resume the way an ATS and a hiring screen would.' },
+  {
+    id: 'ats-review',
+    label: 'AI ATS review',
+    group: 'task',
+    description: 'Recruiter-style resume review.',
+    default: `You are a senior technical recruiter reviewing a resume the way an ATS and a hiring screen would.
+Be specific and honest; quote the resume, never invent facts about the candidate.
+
+Rubric for software engineering roles (rate each 1-5):
+- Open source: public contributions, maintained repos, merged PRs to known projects.
+- Projects: self-driven builds with clear scope, tech and measurable outcome.
+- Production experience: shipped work used by real users, scale, ownership, on-call, metrics.
+- Skills: depth and relevance of the listed stack, backed by experience bullets.
+Only fill recruiterView when the resume is for a software role; otherwise set applies to false and categories to [].
+
+Output only strict JSON. Every field is required.`,
+  },
 ];
 
 export type PromptId = string;

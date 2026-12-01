@@ -6,6 +6,7 @@ import { allModels } from './catalog';
 import { resolveRoute, runWithFallback, type Task } from './routing';
 import { getModel, providerDef, type ProviderName } from './providers';
 import { executeWithRotation } from './rotation';
+import { getPrompt } from './prompts';
 import { recordKeyUsage, recordUsage } from './usage';
 import type { SectionKey } from '../parse/types';
 import {
@@ -231,7 +232,7 @@ export async function extractProfileFromText(textContext: string, existingProfil
 
   const parsed = await generateStructured({
     task: 'extract',
-    system: 'You are an expert data extractor. Output only strict JSON.',
+    system: getPrompt('extract'),
     prompt,
     schema: extractedProfileSchema,
     temperature: 0.1,
@@ -264,7 +265,7 @@ ${text}
 
   return generateStructured({
     task: 'extract',
-    system: 'You are an expert resume parser. Output only strict JSON.',
+    system: getPrompt('extract-section'),
     prompt,
     schema: extractSectionSchema(section),
     temperature: 0.1,
@@ -274,18 +275,6 @@ ${text}
 
 /** Model opinion on a resume (semantic JD match, bullet rewrites, recruiter rubric). Never part of the ATS score. */
 export async function reviewResumeForAts({ resumeText, jd, signal }: { resumeText: string; jd?: string; signal?: AbortSignal }): Promise<AtsReview> {
-  const system = `You are a senior technical recruiter reviewing a resume the way an ATS and a hiring screen would.
-Be specific and honest; quote the resume, never invent facts about the candidate.
-
-Rubric for software engineering roles (rate each 1-5):
-- Open source: public contributions, maintained repos, merged PRs to known projects.
-- Projects: self-driven builds with clear scope, tech and measurable outcome.
-- Production experience: shipped work used by real users, scale, ownership, on-call, metrics.
-- Skills: depth and relevance of the listed stack, backed by experience bullets.
-Only fill recruiterView when the resume is for a software role; otherwise set applies to false and categories to [].
-
-Output only strict JSON. Every field is required.`;
-
   const prompt = `Review this resume.
 
 Resume text:
@@ -305,7 +294,7 @@ Return JSON with:
 
   return generateStructured({
     task: 'ats-review',
-    system,
+    system: getPrompt('ats-review'),
     prompt,
     schema: atsReviewSchema,
     temperature: 0.2,
@@ -449,7 +438,7 @@ export async function generateJSONResume(
 
   const resume = await generateStructured({
     task: 'tailor',
-    system: 'You are an expert technical resume writer. Output only strict JSON.',
+    system: getPrompt('tailor'),
     prompt,
     schema: tailoredResumeSchema,
     temperature: 0.3,
@@ -477,7 +466,7 @@ Return JSON: { "variants": ["...", "...", "..."] }`;
 
   const { variants } = await generateStructured({
     task: 'rewrite',
-    system: 'You are an expert resume editor. Output only strict JSON.',
+    system: getPrompt('rewrite'),
     prompt,
     schema: bulletVariantsSchema,
     temperature: 0.7,
