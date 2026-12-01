@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractedProfileSchema, tailoredResumeSchema, tailoredResumeToJSON } from './schemas';
+import { bulletVariantsSchema, extractedProfileSchema, tailoredResumeSchema, tailoredResumeToJSON } from './schemas';
 
 const profileSample = {
   personalInfo: {
@@ -70,5 +70,12 @@ describe('tailoredResumeSchema', () => {
   it('turns the skills array into a category map', () => {
     const json = tailoredResumeToJSON(tailoredResumeSchema.parse(resumeSample));
     expect(json.skills).toEqual({ Programming: 'TypeScript, Go' });
+  });
+});
+
+describe('bulletVariantsSchema', () => {
+  it('accepts a list of variants and rejects other shapes', () => {
+    expect(bulletVariantsSchema.safeParse({ variants: ['a', 'b', 'c'] }).success).toBe(true);
+    expect(bulletVariantsSchema.safeParse({ variants: 'a' }).success).toBe(false);
   });
 });

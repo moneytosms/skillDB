@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateText, TypeValidationError } from 'ai';
 import { DEFAULT_PREFERENCES, emptyApiKeys, useStore } from '../../store/useStore';
 import { recordKeyUsage, recordUsage } from './usage';
-import { generateJSONResume } from './tasks';
+import { generateJSONResume, rewriteBullet } from './tasks';
+import { getModel } from './providers';
 
 vi.mock('ai', async (orig) => ({ ...(await orig<typeof import('ai')>()), generateText: vi.fn() }));
 vi.mock('./providers', async (orig) => ({ ...(await orig<typeof import('./providers')>()), getModel: vi.fn(() => ({})) }));
@@ -52,5 +53,24 @@ describe('generateStructured via generateJSONResume', () => {
     gen.mockResolvedValueOnce({ output: resume, totalUsage: usage } as never);
     await generateJSONResume('Backend role', '{}');
     expect(gen.mock.calls[0][0].maxOutputTokens).toBe(4096);
+  });
+});
+
+describe('rewriteBullet', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useProvider('gemini');
+  });
+
+  it('returns 3 variants using the rewrite route', async () => {
+    const prefs = useStore.getState().preferences;
+    useStore.setState({ preferences: { ...prefs, routes: { rewrite: { models: [{ provider: 'gemini', model: 'rewriter' }] } } } });
+    gen.mockResolvedValueOnce({ output: { variants: ['Led A', ' ', 'Built B', 'Cut C', 'Shipped D'] }, totalUsage: usage } as never);
+    const variants = await rewriteBullet('helped with stuff', { role: 'Engineer', company: 'Acme' });
+    expect(variants).toEqual(['Led A', 'Built B', 'Cut C']);
+    expect(getModel).toHaveBeenCalledWith('gemini', 'rewriter', 'secret', expect.any(String));
+    expect(gen.mock.calls[0][0].prompt).toContain('exactly 3');
+    expect(gen.mock.calls[0][0].prompt).toContain('[X]');
+    expect(gen.mock.calls[0][0].prompt).toContain('Acme');
   });
 });
