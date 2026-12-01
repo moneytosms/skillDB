@@ -7,7 +7,7 @@ import { resolveRoute, runWithFallback, type Task } from './routing';
 import { getModel, providerDef, type ProviderName } from './providers';
 import { executeWithRotation } from './rotation';
 import { recordKeyUsage, recordUsage } from './usage';
-import { extractedProfileSchema, tailoredResumeSchema, tailoredResumeToJSON } from './schemas';
+import { bulletVariantsSchema, extractedProfileSchema, tailoredResumeSchema, tailoredResumeToJSON } from './schemas';
 
 export type ChatMessage = {
   role: 'user' | 'assistant' | 'system';
@@ -382,6 +382,33 @@ export async function generateJSONResume(
   });
 
   return JSON.stringify(tailoredResumeToJSON(resume));
+}
+
+export async function rewriteBullet(text: string, context: { role: string; company: string }, signal?: AbortSignal): Promise<string[]> {
+  const hasMetric = /\d/.test(text);
+  const prompt = `Rewrite this resume bullet in exactly 3 different ways.
+
+Role: ${context.role || 'unknown'}
+Company: ${context.company || 'unknown'}
+Bullet: """${text}"""
+
+Rules for every variant:
+- Start with a strong past-tense action verb (Led, Built, Cut, Shipped...).
+- Keep every fact from the original; do not invent tools, numbers or outcomes.
+${hasMetric ? '- Keep the existing numbers.' : '- The bullet has no metric: add the placeholder "[X]" where a number belongs (e.g. "by [X]%").'}
+- No first person (I, me, my, we, our), no buzzwords, one sentence, under 30 words.
+
+Return JSON: { "variants": ["...", "...", "..."] }`;
+
+  const { variants } = await generateStructured({
+    task: 'rewrite',
+    system: 'You are an expert resume editor. Output only strict JSON.',
+    prompt,
+    schema: bulletVariantsSchema,
+    temperature: 0.7,
+    signal,
+  });
+  return variants.map((v) => v.trim()).filter(Boolean).slice(0, 3);
 }
 
 export async function chatWithCoach(messages: ChatMessage[], profileContext: string, signal?: AbortSignal): Promise<string> {

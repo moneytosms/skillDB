@@ -130,3 +130,5 @@ export function tailoredResumeToJSON(resume: TailoredResume) {
   }
   return { ...resume, skills };
 }
+
+export const bulletVariantsSchema = z.object({ variants: z.array(z.string()) });
