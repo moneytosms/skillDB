@@ -80,7 +80,7 @@ export default function Settings() {
   const confirmImport = () => {
     if (!pendingImport) return;
     importData(pendingImport);
-    setKeysState(migrateToStructured(pendingImport.apiKeys || { gemini: '', openai: '', anthropic: '', groq: '' }));
+    setKeysState(migrateToStructured(pendingImport.apiKeys || apiKeys));
     setPendingImport(null);
     toast.success('Data imported successfully!');
   };
