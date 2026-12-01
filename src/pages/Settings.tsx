@@ -10,6 +10,7 @@ import Appearance from './settings/Appearance';
 import ProvidersKeys from './settings/ProvidersKeys';
 import Models from './settings/Models';
 import DataPrivacy from './settings/DataPrivacy';
+import Prompts from './settings/Prompts';
 import Shortcuts from './settings/Shortcuts';
 import About from './settings/About';
 import Placeholder from './settings/Placeholder';
@@ -22,7 +23,7 @@ export const SETTINGS_SECTIONS: { slug: string; label: string; icon: LucideIcon;
   { slug: 'providers', label: 'Providers & Keys', icon: Key, Component: ProvidersKeys },
   { slug: 'models', label: 'Models', icon: Cpu, Component: Models },
   { slug: 'on-device', label: 'On-device (Beta)', icon: Database, Component: soon('On-device (Beta)', 'Run a small model fully in your browser, with no key and nothing leaving the device.') },
-  { slug: 'prompts', label: 'Prompts', icon: MessageSquareText, Component: soon('Prompts', 'View, edit and reset the instructions skillDB gives the AI for each task.') },
+  { slug: 'prompts', label: 'Prompts', icon: MessageSquareText, Component: Prompts },
   { slug: 'resume', label: 'Resume defaults', icon: FileText, Component: soon('Resume defaults', 'Template, font, section order and one-page settings for new resumes.') },
   { slug: 'jobs', label: 'Job tracker', icon: Briefcase, Component: soon('Job tracker', 'Stages, reminders and the default board view for your applications.') },
   { slug: 'data', label: 'Data & Privacy', icon: Shield, Component: DataPrivacy },
