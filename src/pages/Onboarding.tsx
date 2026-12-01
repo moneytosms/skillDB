@@ -6,7 +6,6 @@ import { useStore, type ProfileData } from '../store/useStore';
 import { detectImportText, type ImportPayload } from '../lib/exportData';
 import { setSetting } from '../lib/storageGuard';
 import type { Theme } from '../lib/theme';
-import { useHasModel } from '../components/NeedsModel';
 import { ImportReview } from '../components/ImportReview';
 import { MagicImport } from '../components/profile/MagicImport';
 import { PersonalInfoEditor } from '../components/profile/editors/PersonalInfoEditor';
@@ -107,7 +106,6 @@ export default function Onboarding() {
 
 function StartStep({ onFile, onPick, error }: { onFile: (text: string) => void; onPick: (s: Source) => void; error: string | null }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const hasExtract = useHasModel('extract');
   const option = `${card} p-5 text-left hover:bg-accent transition-colors flex gap-4 items-start disabled:opacity-50 disabled:pointer-events-none`;
 
   return (
@@ -134,13 +132,11 @@ function StartStep({ onFile, onPick, error }: { onFile: (text: string) => void; 
             if (file) onFile(await file.text());
           }}
         />
-        <button type="button" className={option} disabled={!hasExtract} onClick={() => onPick({ kind: 'pdf' })}>
+        <button type="button" className={option} onClick={() => onPick({ kind: 'pdf' })}>
           <FileText size={22} className="text-muted-foreground shrink-0 mt-0.5" />
           <span>
-            <span className="block font-medium">Import a PDF resume</span>
-            <span className="block text-sm text-muted-foreground">
-              {hasExtract ? 'AI reads your resume, then you review every change.' : 'Needs an AI model. Add a key in Settings > Providers & Keys, or start from scratch.'}
-            </span>
+            <span className="block font-medium">Import a resume file</span>
+            <span className="block text-sm text-muted-foreground">PDF, DOCX or image. Read on this device.</span>
           </span>
         </button>
         <button type="button" className={option} onClick={() => onPick({ kind: 'blank' })}>

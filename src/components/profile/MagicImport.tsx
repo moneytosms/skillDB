@@ -1,83 +1,73 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useStore, type ProfileData } from '../../store/useStore';
 import { normalizeProfile } from '../../lib/profile';
 import { ImportReview } from '../ImportReview';
+import { AtsView } from '../parse/AtsView';
 import { extractProfileFromText, useAI, aiErrorMessage } from '../../lib/ai';
-import { NeedsModel, useHasModel } from '../NeedsModel';
+import { parseResumeFile, type ParsedResume, type ParseProgress } from '../../lib/parse';
+import { useHasModel } from '../NeedsModel';
 import { Sparkles, Loader2, UploadCloud, FileText, Square } from 'lucide-react';
-import * as pdfjsLib from 'pdfjs-dist/build/pdf.mjs';
-import workerSrc from 'pdfjs-dist/build/pdf.worker.mjs?url';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
+const ACCEPT = '.pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp';
+
+type Incoming = { profile: ProfileData; parsed: ParsedResume | null };
+
+function progressLabel(progress: ParseProgress | null): string {
+  if (progress?.stage === 'ocr') {
+    const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+    return `Reading scanned page ${progress.done} of ${progress.total} (${pct}%)`;
+  }
+  if (progress?.stage === 'extract') return 'Finding fields';
+  return 'Reading file';
+}
 
 export function MagicImport() {
   const location = useLocation();
   const [text, setText] = useState<string>(() => (location.state as { resumeText?: string } | null)?.resumeText ?? ''); // from the omnibox
+  const [reading, setReading] = useState(false);
+  const [progress, setProgress] = useState<ParseProgress | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [extracted, setExtracted] = useState<ProfileData | null>(null);
+  const [incoming, setIncoming] = useState<Incoming | null>(null);
   const { applyImportResult, profile } = useStore();
   const { run, stop, running } = useAI();
   const hasModel = useHasModel('extract');
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
 
-    setLoading(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setReading(true);
+    setProgress(null);
     setError(null);
     setSuccess(false);
+    setIncoming(null);
 
     try {
-      if (file.type === 'application/pdf') {
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        let extractedText = '';
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const content = await page.getTextContent();
-          const annotations = await page.getAnnotations();
-          const links = annotations.filter((a: any) => a.subtype === 'Link' && !!a.url);
-
-          const strings = content.items.map((item: any) => {
-            if (!item.transform || item.transform.length < 6) return item.str;
-            const tx = item.transform[4];
-            const ty = item.transform[5];
-            for (const link of links) {
-              if (!link.rect || link.rect.length < 4) continue;
-              const [x1, y1, x2, y2] = link.rect;
-              if (tx >= x1 - 5 && tx <= x2 + 5 && ty >= y1 - 5 && ty <= y2 + 5) {
-                return link.url;
-              }
-            }
-            return item.str;
-          });
-
-          const deduplicated = [];
-          for (const str of strings) {
-            if (str && str.startsWith('http') && deduplicated.length > 0 && deduplicated[deduplicated.length - 1] === str) {
-              continue;
-            }
-            deduplicated.push(str);
-          }
-
-          extractedText += deduplicated.join(' ') + '\\n';
-        }
-        setText(extractedText);
-      } else {
-        const fileText = await file.text();
-        setText(fileText);
-      }
-    } catch (err: any) {
-      setError('Failed to extract text from file: ' + err.message);
+      const parsed = await parseResumeFile(file, {
+        signal: controller.signal,
+        onProgress: setProgress,
+      });
+      if (controller.signal.aborted) return;
+      setText(parsed.lines.map((l) => l.text).join('\n'));
+      setIncoming({ profile: parsed.profile, parsed });
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setError(`Could not read this file. ${err instanceof Error ? err.message : ''}`.trim());
     } finally {
-      setLoading(false);
+      abortRef.current = null;
+      setReading(false);
+      setProgress(null);
     }
-    
-    event.target.value = '';
   };
+
+  const cancelRead = () => abortRef.current?.abort();
 
   const handleExtract = async () => {
     if (!text.trim()) return;
@@ -88,7 +78,7 @@ export function MagicImport() {
     try {
       const data = await run((signal) => extractProfileFromText(text, profile, signal));
       if (!data) return;
-      setExtracted(normalizeProfile(data));
+      setIncoming({ profile: normalizeProfile(data), parsed: null });
     } catch (err: any) {
       setError(aiErrorMessage(err));
     } finally {
@@ -98,7 +88,7 @@ export function MagicImport() {
 
   const applyExtracted = (next: ProfileData) => {
     applyImportResult(next);
-    setExtracted(null);
+    setIncoming(null);
     setSuccess(true);
     setText(''); // clear text after successful import
   };
@@ -110,8 +100,7 @@ export function MagicImport() {
           <Sparkles className="text-muted-foreground" size={20} /> Magic Import
         </h2>
         <p className="text-sm text-muted-foreground">
-          Upload your Resume PDF or LinkedIn Profile PDF, or simply paste the text below. 
-          We'll use AI to parse it and populate your vault automatically.
+          Upload a PDF, DOCX, text or image of your resume. It is read on this device, and you review every change before it is saved.
         </p>
       </div>
 
@@ -131,56 +120,85 @@ export function MagicImport() {
         <label className="flex items-center justify-center w-full h-32 px-4 transition bg-card border-2 border-input border-dashed rounded-xl appearance-none cursor-pointer hover:border-ring focus:outline-none hover:bg-muted">
           <span className="flex items-center space-x-2">
             <UploadCloud className="w-6 h-6 text-muted-foreground" />
-            <span className="font-medium text-muted-foreground">
-              Drop resume PDF, or click to browse
-            </span>
+            <span className="font-medium text-muted-foreground">Drop a resume file, or click to browse</span>
           </span>
-          <input type="file" accept=".pdf,.txt" className="hidden" onChange={handleFileUpload} />
+          <input type="file" accept={ACCEPT} className="hidden" disabled={reading} onChange={handleFileUpload} />
         </label>
       </div>
 
-      <div className="mb-6">
-        <div className="flex items-center gap-2 mb-2">
-          <FileText size={16} className="text-muted-foreground" />
-          <span className="text-sm font-medium">Or paste text</span>
-        </div>
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Paste resume content or LinkedIn experience here..."
-          className="w-full h-48 p-4 bg-background border border-input rounded-xl focus-visible:ring-2 focus-visible:ring-ring/20 focus:outline-none resize-none font-mono text-sm placeholder:text-muted-foreground"
-        ></textarea>
-      </div>
-
-      {!hasModel ? (
-        <NeedsModel feature="Magic Import" />
-      ) : (
-      <div className="flex gap-2">
-        <button
-          onClick={handleExtract}
-          disabled={loading || !text.trim()}
-          className="flex-1 py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20"
-        >
-            {loading ? (
-            <><Loader2 className="animate-spin" size={18} /> Processing...</>
-          ) : (
-            <>Extract & Merge Profile</>
+      {reading && (
+        <div className="mb-6" role="status" aria-live="polite">
+          <div className="flex items-center justify-between gap-3 mb-2 text-sm text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <Loader2 className="animate-spin" size={16} /> {progressLabel(progress)}
+            </span>
+            <button
+              type="button"
+              onClick={cancelRead}
+              className="px-3 py-1.5 rounded-md text-sm font-medium bg-secondary text-secondary-foreground border border-border hover:bg-accent"
+            >
+              Cancel
+            </button>
+          </div>
+          {progress?.stage === 'ocr' && (
+            <div className="h-2 rounded-full bg-secondary overflow-hidden">
+              <div
+                className="h-full bg-primary transition-[width]"
+                style={{
+                  width: `${progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0}%`,
+                }}
+              />
+            </div>
           )}
-        </button>
-        {running && (
-          <button
-            type="button"
-            onClick={stop}
-            className="px-4 py-3 bg-secondary text-secondary-foreground border border-border rounded-xl font-medium hover:bg-accent flex items-center justify-center gap-2 transition-colors"
-          >
-            <Square size={16} /> Stop
-          </button>
-        )}
-      </div>
+        </div>
       )}
 
-      {extracted && (
-        <ImportReview current={profile} incoming={extracted} defaultMode="merge" onApply={applyExtracted} onCancel={() => setExtracted(null)} />
+      {incoming?.parsed && <AtsView parsed={incoming.parsed} />}
+
+      {incoming && (
+        <ImportReview current={profile} incoming={incoming.profile} defaultMode="merge" onApply={applyExtracted} onCancel={() => setIncoming(null)} />
+      )}
+
+      {hasModel && (
+        <>
+          <div className="mb-6">
+            <div className="flex items-center gap-2 mb-2">
+              <FileText size={16} className="text-muted-foreground" />
+              <span className="text-sm font-medium">Or paste text</span>
+            </div>
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Paste resume content or LinkedIn experience here..."
+              className="w-full h-48 p-4 bg-background border border-input rounded-xl focus-visible:ring-2 focus-visible:ring-ring/20 focus:outline-none resize-none font-mono text-sm placeholder:text-muted-foreground"
+            ></textarea>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              onClick={handleExtract}
+              disabled={loading || reading || !text.trim()}
+              className="flex-1 py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="animate-spin" size={18} /> Processing...
+                </>
+              ) : (
+                <>Extract with AI</>
+              )}
+            </button>
+            {running && (
+              <button
+                type="button"
+                onClick={stop}
+                className="px-4 py-3 bg-secondary text-secondary-foreground border border-border rounded-xl font-medium hover:bg-accent flex items-center justify-center gap-2 transition-colors"
+              >
+                <Square size={16} /> Stop
+              </button>
+            )}
+          </div>
+        </>
       )}
     </div>
   );
