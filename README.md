@@ -31,8 +31,12 @@ Run it locally (Node.js required):
 
 ```bash
 npm install
-npm run dev   # http://localhost:3000
+npm run dev     # Vite dev server: http://localhost:5173
+npm test        # Vitest
+npm run build   # static build into dist/
 ```
+
+skillDB is a static single-page app. Deploy it on Vercel (Hobby) as a static site; `vercel.json` provides the SPA rewrites and asset caching.
 
 Then, in the app:
 
