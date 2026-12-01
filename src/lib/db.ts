@@ -36,6 +36,7 @@ export class SkillDB extends Dexie {
   keys!: Table<ApiKey, string>;
   settings!: Table<SettingRow, string>;
   backups!: Table<ProfileBackup, string>;
+  files!: Table<{ id: string; pdf: Uint8Array; createdAt: string }, string>;
 
   constructor() {
     super('skilldb');
@@ -45,6 +46,9 @@ export class SkillDB extends Dexie {
       keys: 'id, providerId',
       settings: 'key',
       backups: 'id, timestamp',
+    });
+    this.version(2).stores({
+      files: 'id',
     });
   }
 }
@@ -154,6 +158,14 @@ export const saveResumes = (resumes: GeneratedResume[]) =>
     await db.resumes.clear();
     await db.resumes.bulkPut(resumes);
   });
+
+/** Exact PDF bytes a user downloaded, keyed by resume id. saveResumes never touches this table. */
+export const savePdf = (id: string, pdf: Uint8Array) =>
+  db.files.put({ id, pdf, createdAt: new Date().toISOString() });
+
+export const getPdf = async (id: string): Promise<Uint8Array | undefined> => (await db.files.get(id))?.pdf;
+
+export const deletePdf = (id: string) => db.files.delete(id);
 
 export const saveBackups = (backups: ProfileBackup[]) =>
   db.transaction('rw', db.backups, async () => {

@@ -13,7 +13,7 @@ import { jsonToLatex } from '../lib/latexGenerator';
 import { toast } from 'sonner';
 
 export default function ResumeBuilder() {
-  const { profile, saveResume } = useStore();
+  const { profile, saveResume, recordPdf } = useStore();
   const [jobDesc, setJobDesc] = useState('');
   const [customInstructions, setCustomInstructions] = useState('');
   const { run, stop, running: isGenerating } = useAI();
@@ -35,6 +35,7 @@ export default function ResumeBuilder() {
   const [regenerationPrompt, setRegenerationPrompt] = useState('');
   const [isCompilingPDF, setIsCompilingPDF] = useState(false);
   const [templateId, setTemplateId] = useState(DEFAULT_OPTIONS.template);
+  const [currentResumeId, setCurrentResumeId] = useState<string | null>(null);
 
   // also grab resumes from store
   const { resumes, deleteResume } = useStore();
@@ -65,10 +66,11 @@ export default function ResumeBuilder() {
       if (jsonStr === undefined) return;
       setGeneratedMd(jsonStr);
       setRegenerationPrompt(''); // Clear prompt after successful generation
-      saveResume({
+      const id = saveResume({
         jobDescription: fullPromptContext,
         content: jsonStr,
       });
+      setCurrentResumeId(id);
     } catch (err: any) {
       setError(aiErrorMessage(err));
     }
@@ -102,6 +104,7 @@ export default function ResumeBuilder() {
     setIsCompilingPDF(true);
     try {
       const pdf = await renderPdf(findTemplate(templateId).source, resumeData, renderOptions);
+      if (currentResumeId) recordPdf(currentResumeId, pdf, renderOptions);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
       a.download = `${profile.personalInfo.name ? profile.personalInfo.name.replace(/\s+/g, '_') : 'resume'}.pdf`;
@@ -451,6 +454,8 @@ export default function ResumeBuilder() {
                      <button
                        onClick={() => {
                          setGeneratedMd(r.content);
+                         setCurrentResumeId(r.id);
+                         if (r.options) setTemplateId(r.options.template);
                          setShowHistory(false);
                        }}
                        className="mt-2 text-xs font-semibold text-primary bg-primary/10 py-1.5 px-3 rounded text-center hover:bg-primary/20 transition-colors"
