@@ -8,6 +8,7 @@ import { toKeyItems } from '../../lib/db';
 import { classifyError, type AIErrorKind } from '../../lib/ai/errors';
 import { readKeyUsage, type KeyUsage } from '../../lib/ai/usage';
 import { detectProvider, PROVIDER_IDS, PROVIDERS, providerDef, testKey, type ProviderId } from '../../lib/ai/providers';
+import { useSearchParams } from 'react-router-dom';
 import { SectionHeader, SettingRow } from './SectionHeader';
 import { NimCard, ProviderSetup } from './ProviderSetup';
 
@@ -312,7 +313,11 @@ function PasteKey({ onAdded }: { onAdded: (id: ProviderId) => void }) {
 
 export default function ProvidersKeys() {
   const { preferences, updatePreferences } = useStore();
-  const [open, setOpen] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const requested = searchParams.get('open');
+  const [open, setOpen] = useState<string | null>(() =>
+    requested && (requested === 'nvidia' || (PROVIDER_IDS as string[]).includes(requested)) ? requested : null,
+  );
   const [usage, setUsage] = useState(() => readKeyUsage());
 
   useEffect(() => {
