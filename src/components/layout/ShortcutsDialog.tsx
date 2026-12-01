@@ -17,21 +17,27 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <DialogDescription>Shortcuts work anywhere except while typing in a field.</DialogDescription>
         </DialogHeader>
-        <dl className="grid gap-2 text-sm">
-          {ROWS.map(([keys, label]) => (
-            <div key={label} className="flex items-center justify-between gap-4">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="flex gap-1">
-                {keys.map((k) => (
-                  <kbd key={k} className="min-w-6 rounded-md border border-border bg-secondary px-1.5 py-0.5 text-center font-mono text-xs shadow-sm">
-                    {k}
-                  </kbd>
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <ShortcutList />
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function ShortcutList() {
+  return (
+    <dl className="grid gap-2 text-sm">
+      {ROWS.map(([keys, label]) => (
+        <div key={label} className="flex items-center justify-between gap-4">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="flex gap-1">
+            {keys.map((k) => (
+              <kbd key={k} className="min-w-6 rounded-md border border-border bg-secondary px-1.5 py-0.5 text-center font-mono text-xs shadow-sm">
+                {k}
+              </kbd>
+            ))}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

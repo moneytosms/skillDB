@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { User, Briefcase, GraduationCap, Code, PenTool, ExternalLink } from 'lucide-react';
 
 export default function Dashboard() {
-  const { profile, resumes } = useStore();
+  const { profile, resumes, preferences } = useStore();
   const { personalInfo, experience, projects, education, skills } = profile;
+  const greetName = preferences.displayName || personalInfo.name;
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
       <header className="mb-10">
-        <h1 className="text-3xl font-bold tracking-tight mb-2">Welcome Back, {personalInfo.name || 'User'}</h1>
+        <h1 className="text-3xl font-bold tracking-tight mb-2">{greetName ? `Welcome back, ${greetName}` : 'Welcome back'}</h1>
         <p className="text-muted-foreground">Here is a snapshot of your local career vault.</p>
       </header>
 

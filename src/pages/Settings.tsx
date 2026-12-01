@@ -1,408 +1,65 @@
-import { useState, useEffect } from 'react';
-import { useStore, AppPreferences, PROVIDER_MODELS, ApiKeyItem } from '../store/useStore';
-import { Download, Upload, Save, Shield, FileJson, Monitor, Moon, Sun, Cpu, AlertTriangle, Plus, Trash2, Key, Eye, EyeOff } from 'lucide-react';
-import { v4 as uuidv4 } from 'uuid';
-import { toast } from 'sonner';
-import { parseImport, type ImportPayload } from '../lib/exportData';
-import { ConfirmDialog } from '../components/ConfirmDialog';
-import { ExportDialog } from '../components/ExportDialog';
+import type { ComponentType } from 'react';
+import { Navigate, NavLink, useParams } from 'react-router-dom';
+import {
+  Briefcase, Cpu, Database, FileText, Info, Key, Keyboard, MessageSquareText, Palette, Shield, SlidersHorizontal,
+  type LucideIcon,
+} from 'lucide-react';
+import { cn } from '../lib/utils';
+import General from './settings/General';
+import Appearance from './settings/Appearance';
+import ProvidersKeys from './settings/ProvidersKeys';
+import Models from './settings/Models';
+import DataPrivacy from './settings/DataPrivacy';
+import Shortcuts from './settings/Shortcuts';
+import About from './settings/About';
+import Placeholder from './settings/Placeholder';
 
-const migrateToStructured = (apiKeysParam: any) => {
-  const defaultKeys: any = { gemini: [], openai: [], anthropic: [], groq: [] };
-  for (const key of ['gemini', 'openai', 'anthropic', 'groq']) {
-      const val = apiKeysParam[key];
-      if (typeof val === 'string') {
-        defaultKeys[key] = val.split(',').map(k => k.trim()).filter(k => k.length > 0).map(k => ({ id: uuidv4(), name: 'Legacy Key', key: k }));
-      } else if (Array.isArray(val)) {
-        defaultKeys[key] = val;
-      }
-  }
-  return defaultKeys;
-};
+const soon = (title: string, description: string) => () => <Placeholder title={title} description={description} />;
+
+export const SETTINGS_SECTIONS: { slug: string; label: string; icon: LucideIcon; Component: ComponentType }[] = [
+  { slug: 'general', label: 'General', icon: SlidersHorizontal, Component: General },
+  { slug: 'appearance', label: 'Appearance', icon: Palette, Component: Appearance },
+  { slug: 'providers', label: 'Providers & Keys', icon: Key, Component: ProvidersKeys },
+  { slug: 'models', label: 'Models', icon: Cpu, Component: Models },
+  { slug: 'on-device', label: 'On-device (Beta)', icon: Database, Component: soon('On-device (Beta)', 'Run a small model fully in your browser, with no key and nothing leaving the device.') },
+  { slug: 'prompts', label: 'Prompts', icon: MessageSquareText, Component: soon('Prompts', 'View, edit and reset the instructions skillDB gives the AI for each task.') },
+  { slug: 'resume', label: 'Resume defaults', icon: FileText, Component: soon('Resume defaults', 'Template, font, section order and one-page settings for new resumes.') },
+  { slug: 'jobs', label: 'Job tracker', icon: Briefcase, Component: soon('Job tracker', 'Stages, reminders and the default board view for your applications.') },
+  { slug: 'data', label: 'Data & Privacy', icon: Shield, Component: DataPrivacy },
+  { slug: 'shortcuts', label: 'Shortcuts', icon: Keyboard, Component: Shortcuts },
+  { slug: 'about', label: 'About', icon: Info, Component: About },
+];
 
 export default function Settings() {
-  const { apiKeys, updateApiKeys, importData, preferences, updatePreferences, resetStore } = useStore();
-  const [keysState, setKeysState] = useState<Record<string, ApiKeyItem[]>>(migrateToStructured(apiKeys));
-  const [activeProvider, setActiveProvider] = useState<string>('gemini');
-  const [visibleKeys, setVisibleKeys] = useState<Record<string, boolean>>({});
-  const [showExport, setShowExport] = useState(false);
-  const [pendingImport, setPendingImport] = useState<ImportPayload | null>(null);
-  const [pendingRestoreId, setPendingRestoreId] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
-
-  const toggleKeyVisibility = (id: string) => {
-    setVisibleKeys(prev => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const addKey = () => {
-    setKeysState(prev => ({
-      ...prev,
-      [activeProvider]: [...prev[activeProvider], { id: uuidv4(), name: `Key ${prev[activeProvider].length + 1}`, key: '' }]
-    }));
-  };
-
-  const removeKey = (id: string) => {
-    setKeysState(prev => ({
-      ...prev,
-      [activeProvider]: prev[activeProvider].filter((k: ApiKeyItem) => k.id !== id)
-    }));
-  };
-
-  const updateKey = (id: string, field: 'name' | 'key', value: string) => {
-    setKeysState(prev => ({
-      ...prev,
-      [activeProvider]: prev[activeProvider].map((k: ApiKeyItem) => k.id === id ? { ...k, [field]: value } : k)
-    }));
-  };
-
-  const handleSaveKeys = () => {
-    updateApiKeys(keysState);
-    toast.success('API Keys saved locally.');
-  };
-
-  const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const json = JSON.parse(e.target?.result as string);
-        setPendingImport(parseImport(json));
-      } catch (err) {
-        toast.error('Invalid JSON file.');
-      }
-    };
-    reader.readAsText(file);
-    event.target.value = '';
-  };
-
-  const confirmImport = () => {
-    if (!pendingImport) return;
-    importData(pendingImport);
-    setKeysState(migrateToStructured(pendingImport.apiKeys || apiKeys));
-    setPendingImport(null);
-    toast.success('Data imported successfully!');
-  };
-
-  const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newProvider = e.target.value as AppPreferences['aiProvider'];
-    const defaultModelForProvider = PROVIDER_MODELS[newProvider][0];
-    updatePreferences({ aiProvider: newProvider, aiModel: defaultModelForProvider });
-  };
-
-  const handleReset = () => {
-    resetStore();
-    setKeysState(migrateToStructured({ gemini: '', openai: '', anthropic: '', groq: '' }));
-    setConfirmReset(false);
-    toast.success('All data has been reset.');
-  };
+  const { section } = useParams();
+  const current = SETTINGS_SECTIONS.find((s) => s.slug === section);
+  if (!current) return <Navigate to="/settings/general" replace />;
 
   return (
-    <div className="p-8 max-w-4xl mx-auto">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight mb-2">Settings</h1>
-        <p className="text-muted-foreground">Manage your local vault, providers, and app preferences.</p>
-      </header>
-
-      <section className="mb-12">
-        <div className="flex items-center gap-2 mb-4">
-          <Sun className="text-primary" size={24} />
-          <h2 className="text-xl font-semibold">Preferences</h2>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-medium">Theme</h3>
-              <p className="text-sm text-muted-foreground">Follow the system, or force light or dark.</p>
-            </div>
-            <div className="flex items-center gap-2 bg-muted p-1 rounded-lg">
-              {([['system', Monitor, 'System'], ['light', Sun, 'Light'], ['dark', Moon, 'Dark']] as const).map(([value, Icon, label]) => (
-                <button
-                  key={value}
-                  onClick={() => updatePreferences({ theme: value })}
-                  aria-pressed={preferences.theme === value}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${preferences.theme === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}
-                >
-                  <Icon size={16} /> {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between border-t border-border pt-6">
-            <div>
-              <h3 className="font-medium">AI Provider</h3>
-              <p className="text-sm text-muted-foreground">Choose which model to generate your resumes.</p>
-            </div>
-            <div className="flex flex-col gap-3 min-w-[200px]">
-              <select
-                value={preferences.aiProvider}
-                onChange={handleProviderChange}
-                className="bg-background border border-input text-foreground text-sm rounded-lg focus-visible:ring-ring focus-visible:border-ring block w-full p-2.5"
-              >
-                <option value="gemini">Google Gemini</option>
-                <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic</option>
-                <option value="groq">Groq (Llama)</option>
-              </select>
-
-              <select
-                value={preferences.aiModel || PROVIDER_MODELS[preferences.aiProvider]?.[0]}
-                onChange={(e) => updatePreferences({ aiModel: e.target.value })}
-                className="bg-background border border-input text-foreground text-sm rounded-lg focus-visible:ring-ring focus-visible:border-ring block w-full p-2.5"
-              >
-                {PROVIDER_MODELS[preferences.aiProvider]?.map(model => (
-                  <option key={model} value={model}>{model}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="mb-12">
-        <div className="flex items-center gap-2 mb-4">
-          <Key className="text-primary" size={24} />
-          <h2 className="text-xl font-semibold">API Keys (Local Storage)</h2>
-        </div>
-        <p className="text-sm text-muted-foreground mb-6">
-          Your keys are saved directly in your browser's local storage. We highly <strong className="text-foreground font-semibold">recommend adding multiple API keys per provider</strong> to enable auto-rotation. If one key hits a rate limit or depletes credits, the app will automatically try the next one!
-        </p>
-
-        <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex flex-col md:flex-row gap-6">
-          {/* Sidebar for selecting providers */}
-          <div className="md:w-48 flex-shrink-0 flex flex-col gap-2">
-             {[
-               { id: 'gemini', label: 'Google Gemini' },
-               { id: 'openai', label: 'OpenAI' },
-               { id: 'anthropic', label: 'Anthropic' },
-               { id: 'groq', label: 'Groq (Llama)' }
-             ].map(provider => (
-                <button
-                  key={provider.id}
-                  onClick={() => setActiveProvider(provider.id)}
-                  className={`text-left px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeProvider === provider.id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'}`}
-                >
-                  {provider.label}
-                </button>
-             ))}
-          </div>
-
-          <div className="flex-1 flex flex-col">
-            <div className="flex justify-between items-center mb-4">
-               <h3 className="text-lg font-medium capitalize">{activeProvider} Keys</h3>
-               <button
-                 onClick={addKey}
-                 className="flex items-center gap-1.5 text-sm font-medium bg-muted hover:bg-accent text-foreground px-3 py-1.5 rounded-md transition-colors"
-               >
-                 <Plus size={16} /> Add Key
-               </button>
-            </div>
-
-            <div className="space-y-3 mb-6 flex-1 max-h-[300px] overflow-y-auto pr-2">
-              {keysState[activeProvider]?.length === 0 ? (
-                 <div className="text-center py-8 border-2 border-dashed border-border rounded-xl">
-                   <p className="text-muted-foreground text-sm">No keys added for {activeProvider} yet.</p>
-                 </div>
-              ) : (
-                keysState[activeProvider]?.map((k) => (
-                  <div key={k.id} className="flex gap-3 bg-muted border border-border rounded-lg p-3 group items-start">
-                    <div className="flex-1 space-y-3">
-                      <div className="flex gap-3">
-                        <input
-                          type="text"
-                          value={k.name}
-                          onChange={(e) => updateKey(k.id, 'name', e.target.value)}
-                          placeholder="e.g. Free Tier Key 1"
-                          className="w-1/3 border border-input bg-card rounded-md p-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus:outline-none"
-                        />
-                        <div className="relative flex-1">
-                          <input
-                            type={visibleKeys[k.id] ? "text" : "password"}
-                            value={k.key}
-                            onChange={(e) => updateKey(k.id, 'key', e.target.value)}
-                            placeholder="API Key..."
-                            className="w-full border border-input bg-card rounded-md p-2 text-sm font-mono focus-visible:ring-2 focus-visible:ring-ring focus:outline-none pr-10"
-                          />
-                          <button
-                            onClick={() => toggleKeyVisibility(k.id)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                          >
-                            {visibleKeys[k.id] ? <EyeOff size={16} /> : <Eye size={16} />}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => removeKey(k.id)}
-                      className="text-muted-foreground hover:text-destructive transition-colors p-2 rounded-md hover:bg-accent"
-                    >
-                      <Trash2 size={18} />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="pt-4 border-t border-border flex justify-end">
-              <button
-                onClick={handleSaveKeys}
-                className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2 rounded-md hover:bg-primary/90 transition-colors text-sm font-medium"
-              >
-                <Save size={16} /> Save All Keys
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="mb-12">
-        <div className="flex items-center gap-2 mb-4">
-          <FileJson className="text-primary" size={24} />
-          <h2 className="text-xl font-semibold">Data Portable Vault</h2>
-        </div>
-        <p className="text-sm text-muted-foreground mb-6">
-          Export your entire profile, experience, and history as a JSON file. You can import it later on another device or browser.
-        </p>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex flex-col items-start gap-4">
-            <div>
-              <h3 className="font-medium text-lg">Export Data</h3>
-              <p className="text-sm text-muted-foreground mt-1">Download your vault to your computer.</p>
-            </div>
-            <button
-              onClick={() => setShowExport(true)}
-              className="flex items-center gap-2 border border-border text-foreground px-4 py-2 rounded-md hover:bg-accent transition-colors w-full justify-center text-sm font-medium"
+    <div className="p-4 sm:p-8 max-w-5xl mx-auto">
+      <h1 className="text-3xl font-bold tracking-tight mb-6">Settings</h1>
+      <div className="flex flex-col md:flex-row gap-6 md:gap-10">
+        <nav aria-label="Settings sections" className="md:w-52 shrink-0 flex md:flex-col gap-1 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0">
+          {SETTINGS_SECTIONS.map(({ slug, label, icon: Icon }) => (
+            <NavLink
+              key={slug}
+              to={`/settings/${slug}`}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors',
+                  isActive ? 'bg-secondary text-foreground border border-border shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted border border-transparent',
+                )
+              }
             >
-              <Download size={16} /> Export JSON
-            </button>
-          </div>
-
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex flex-col items-start gap-4">
-            <div>
-              <h3 className="font-medium text-lg">Import Data</h3>
-              <p className="text-sm text-muted-foreground mt-1">Restore your vault from a JSON file.</p>
-            </div>
-            <label className="flex items-center gap-2 border border-border text-foreground px-4 py-2 rounded-md hover:bg-accent transition-colors w-full justify-center text-sm font-medium cursor-pointer">
-              <Upload size={16} /> Import JSON
-              <input
-                type="file"
-                accept=".json"
-                className="hidden"
-                onChange={handleImport}
-              />
-            </label>
-          </div>
+              <Icon size={16} className="shrink-0" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="flex-1 min-w-0">
+          <current.Component />
         </div>
-      </section>
-
-      <section>
-        <div className="flex items-center gap-2 mb-4">
-          <Shield className="text-primary" size={24} />
-          <h2 className="text-xl font-semibold">Auto-Backups</h2>
-        </div>
-        <p className="text-sm text-muted-foreground mb-6">
-          The app automatically saves a backup of your profile right before you do a Magic Import. If something doesn't look right, you can restore a previous version from here.
-        </p>
-
-        <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex flex-col items-start gap-2">
-          {!(useStore((state) => state.backups)?.length > 0) ? (
-            <p className="text-sm text-muted-foreground p-2">No backups available yet. Try using Magic Import!</p>
-          ) : (
-             <div className="w-full flex flex-col gap-2">
-                {useStore((state) => state.backups)?.map(backup => (
-                   <div key={backup.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border border-border rounded-lg gap-3">
-                      <div>
-                        <p className="text-sm font-medium">Backup Tool</p>
-                        <p className="text-xs text-muted-foreground">{new Date(backup.timestamp).toLocaleString()}</p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                         <button
-                           className="text-xs bg-muted hover:bg-accent px-3 py-1.5 rounded-md transition-colors font-medium"
-                           onClick={() => setPendingRestoreId(backup.id)}
-                         >
-                           Restore
-                         </button>
-                         <button
-                           className="text-xs text-destructive hover:bg-destructive/10 px-3 py-1.5 rounded-md transition-colors"
-                           onClick={() => {
-                              useStore.getState().deleteBackup(backup.id)
-                           }}
-                         >
-                           Delete
-                         </button>
-                      </div>
-                   </div>
-                ))}
-             </div>
-          )}
-        </div>
-      </section>
-
-      <section>
-        <div className="flex items-center gap-2 mb-4">
-          <AlertTriangle className="text-destructive" size={24} />
-          <h2 className="text-xl font-semibold text-destructive">Danger Zone</h2>
-        </div>
-        <p className="text-sm text-muted-foreground mb-6">
-          Irreversible actions to clear your data from this browser.
-        </p>
-
-        <div className="bg-destructive/10 border border-destructive/30 rounded-xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-medium text-destructive text-lg">Clear All Data</h3>
-            <p className="text-sm text-destructive/80 mt-1">
-              Delete your profile, resumes, settings, and API keys. This cannot be undone.
-            </p>
-          </div>
-          <button
-            onClick={() => setConfirmReset(true)}
-            className="flex items-center gap-2 bg-destructive text-white px-4 py-2 rounded-md hover:bg-destructive/90 transition-colors shrink-0 text-sm font-medium"
-          >
-            <AlertTriangle size={16} /> Reset Everything
-          </button>
-        </div>
-      </section>
-
-      {showExport && <ExportDialog onClose={() => setShowExport(false)} />}
-
-      <ConfirmDialog
-        open={pendingImport !== null}
-        title="Overwrite your data?"
-        message="Importing will replace your current data. This cannot be undone."
-        confirmLabel="Overwrite"
-        destructive
-        onConfirm={confirmImport}
-        onCancel={() => setPendingImport(null)}
-      />
-
-      <ConfirmDialog
-        open={pendingRestoreId !== null}
-        title="Restore this backup?"
-        message="Your current profile will be overwritten."
-        confirmLabel="Restore"
-        destructive
-        onConfirm={() => {
-          if (pendingRestoreId) {
-            useStore.getState().restoreBackup(pendingRestoreId);
-            toast.success('Backup restored!');
-          }
-          setPendingRestoreId(null);
-        }}
-        onCancel={() => setPendingRestoreId(null)}
-      />
-
-      <ConfirmDialog
-        open={confirmReset}
-        title="Delete all data?"
-        message="This deletes your profile, resumes, API keys, and backups. This action cannot be undone."
-        confirmLabel="Delete everything"
-        destructive
-        onConfirm={handleReset}
-        onCancel={() => setConfirmReset(false)}
-      />
+      </div>
     </div>
   );
 }

@@ -103,6 +103,18 @@ export type AppPreferences = {
   theme: Theme;
   aiProvider: 'gemini' | 'groq' | 'openai' | 'anthropic';
   aiModel: string;
+  displayName: string;
+  pageSize: 'A4' | 'Letter';
+  dateFormat: 'MMM yyyy' | 'MM/yyyy' | 'yyyy-MM';
+};
+
+export const DEFAULT_PREFERENCES: AppPreferences = {
+  theme: 'system',
+  aiProvider: 'gemini',
+  aiModel: 'gemini-2.5-pro',
+  displayName: '',
+  pageSize: 'A4',
+  dateFormat: 'MMM yyyy',
 };
 
 export type GeneratedResume = {
@@ -213,11 +225,7 @@ export const useStore = create<State>()(
         anthropic: '',
         groq: '',
       },
-      preferences: {
-        theme: 'system',
-        aiProvider: 'gemini',
-        aiModel: 'gemini-2.5-pro',
-      },
+      preferences: DEFAULT_PREFERENCES,
       resumes: [],
       backups: [],
 
@@ -567,11 +575,7 @@ export const useStore = create<State>()(
             anthropic: '',
             groq: '',
           },
-          preferences: {
-            theme: 'system',
-            aiProvider: 'gemini',
-            aiModel: 'gemini-2.5-pro',
-          },
+          preferences: DEFAULT_PREFERENCES,
           resumes: [],
           backups: [],
         })),

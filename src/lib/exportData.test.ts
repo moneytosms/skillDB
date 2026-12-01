@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildExport, parseImport, DEFAULT_GROUPS, type ExportState } from './exportData';
+import { DEFAULT_PREFERENCES } from '../store/useStore';
 
 const SECRET = 'sk-test-SECRET-123';
 
@@ -24,7 +25,7 @@ const state: ExportState = {
     miscellaneous: [],
   },
   resumes: [{ id: 'r1', jobDescription: 'JD', content: '{}', createdAt: '2026-01-01T00:00:00.000Z' }],
-  preferences: { theme: 'dark', aiProvider: 'gemini', aiModel: 'gemini-2.5-pro' },
+  preferences: { ...DEFAULT_PREFERENCES, theme: 'dark' },
   apiKeys: {
     gemini: [{ id: 'k1', name: 'Key 1', key: SECRET }],
     openai: '',

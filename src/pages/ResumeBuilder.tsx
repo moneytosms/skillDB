@@ -334,7 +334,7 @@ export default function ResumeBuilder() {
       {error && (
         <div className="bg-destructive/10 text-destructive p-4 rounded-md mb-6 border border-destructive/30 flex justify-between">
           <span>{error}</span>
-          <Link to="/settings" className="text-destructive underline uppercase text-xs font-bold py-1">Go to Settings</Link>
+          <Link to="/settings/providers" className="text-destructive underline uppercase text-xs font-bold py-1">Go to Settings</Link>
         </div>
       )}
 

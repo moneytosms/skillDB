@@ -19,7 +19,7 @@ export default function App() {
           <Route path="/builder" element={<ResumeBuilder />} />
           <Route path="/chat" element={<InterviewChat />} />
           <Route path="/history" element={<History />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/:section?" element={<Settings />} />
         </Routes>
       </AppLayout>
     </BrowserRouter>
