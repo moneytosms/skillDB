@@ -1,0 +1,46 @@
+{
+  "personalInfo": {
+    "name": "Priya Raman",
+    "email": "priya.raman@example.com",
+    "phone": "+1 415 555 0134",
+    "location": "San Francisco, CA",
+    "linkedin": "https://linkedin.com/in/priyaraman",
+    "github": "https://github.com/priyaraman",
+    "leetcode": "",
+    "codeforces": "",
+    "website": ""
+  },
+  "education": [
+    { "institution": "University of Michigan", "degree": "B.S. Computer Science", "startDate": "2014", "endDate": "2018", "details": "GPA 3.8 | Dean's List" }
+  ],
+  "experience": [
+    {
+      "company": "Stripe",
+      "role": "Senior Backend Engineer",
+      "startDate": "Mar 2021",
+      "endDate": "Present",
+      "description": [
+        "Cut payout reconciliation time from 6 hours to 40 minutes by moving batch jobs to a streaming pipeline on Kafka.",
+        "Led a 4-engineer team that shipped idempotent retries for the ledger API, removing 99% of duplicate charges.",
+        "Wrote the on-call runbook adopted across 3 payments teams; median incident resolution fell 35%."
+      ]
+    },
+    {
+      "company": "Segment",
+      "role": "Software Engineer",
+      "startDate": "Jul 2018",
+      "endDate": "Feb 2021",
+      "description": [
+        "Built a Go service that deduplicates 2B events a day with a 0.01% false-positive rate.",
+        "Migrated 40 internal services from Docker Swarm to Kubernetes with zero customer-facing downtime."
+      ]
+    }
+  ],
+  "projects": [
+    { "name": "pgdiff", "link": "https://github.com/priyaraman/pgdiff", "description": "CLI that diffs two Postgres schemas and emits safe migration SQL; 1.2k GitHub stars.", "technologies": ["Rust", "PostgreSQL"] }
+  ],
+  "skills": { "Languages": "Go, Rust, TypeScript, SQL", "Infrastructure": "Kafka, Kubernetes, Terraform, AWS" },
+  "certifications": [ { "name": "AWS Solutions Architect Associate", "issuer": "Amazon", "link": "" } ],
+  "awards": ["Stripe Engineering Excellence Award 2023"],
+  "coverLetter": ""
+}

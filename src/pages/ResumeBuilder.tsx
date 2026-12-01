@@ -1,13 +1,15 @@
-import { useState, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { useStore } from '../store/useStore';
 import { generateJSONResume, useAI, aiErrorMessage } from '../lib/ai';
 import { TaskModelSelector } from '../components/ModelSelector';
 import { NeedsModel, useHasModel } from '../components/NeedsModel';
 import { Download, Sparkles, Loader2, ArrowLeft, LayoutTemplate, Type, History, Edit2, Save, X, Clock, FileText, Code2, ChevronDown, Check, Info, Square } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { ResumeTemplate, TemplateVariant, FontStyle } from '../components/ResumeTemplate';
+import { ResumePreview } from '../components/render/ResumePreview';
+import { renderPdf } from '../lib/render';
+import { DEFAULT_OPTIONS, type RenderOptions } from '../lib/render/options';
+import { TEMPLATES, findTemplate } from '../lib/render/templates';
 import { jsonToLatex } from '../lib/latexGenerator';
-import { useReactToPrint } from 'react-to-print';
 import { toast } from 'sonner';
 
 export default function ResumeBuilder() {
@@ -32,7 +34,7 @@ export default function ResumeBuilder() {
   const [showLatexView, setShowLatexView] = useState(false);
   const [regenerationPrompt, setRegenerationPrompt] = useState('');
   const [isCompilingPDF, setIsCompilingPDF] = useState(false);
-  const resumeRef = useRef<HTMLDivElement>(null);
+  const [templateId, setTemplateId] = useState(DEFAULT_OPTIONS.template);
 
   // also grab resumes from store
   const { resumes, deleteResume } = useStore();
@@ -86,18 +88,30 @@ export default function ResumeBuilder() {
     }
   };
 
-  const handleDownloadPDF = useReactToPrint({
-    contentRef: resumeRef,
-    documentTitle: `${profile.personalInfo.name ? profile.personalInfo.name.replace(/\s+/g, '_') : 'resume'}`,
-    onBeforePrint: () => new Promise<void>((resolve) => {
-      setIsCompilingPDF(true);
-      resolve();
-    }),
-    onAfterPrint: () => setIsCompilingPDF(false),
-  });
+  const resumeData = useMemo(() => {
+    try { return generatedMd ? JSON.parse(generatedMd) : null; } catch { return null; }
+  }, [generatedMd]);
 
-  const handlePrint = () => {
-    window.print();
+  // shortcut: font comes from the old font select until the design panel (#21) owns options.
+  const renderOptions = useMemo<RenderOptions>(() => {
+    const f = latexFont.toLowerCase();
+    return { ...DEFAULT_OPTIONS, template: templateId, font: f.includes('mono') ? 'mono' : f === 'serif' ? 'serif' : 'sans' };
+  }, [templateId, latexFont]);
+
+  const handleDownloadPDF = async () => {
+    setIsCompilingPDF(true);
+    try {
+      const pdf = await renderPdf(findTemplate(templateId).source, resumeData, renderOptions);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+      a.download = `${profile.personalInfo.name ? profile.personalInfo.name.replace(/\s+/g, '_') : 'resume'}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (err: any) {
+      toast.error(err.message || 'PDF compile failed');
+    } finally {
+      setIsCompilingPDF(false);
+    }
   };
 
   if (generatedMd) {
@@ -120,7 +134,19 @@ export default function ResumeBuilder() {
             {/* Template & Styling Tools */}
             <div className="flex items-center gap-2 flex-wrap sm:justify-end">
               <div className="flex items-center bg-muted py-1.5 px-3 rounded-lg border border-border flex-1 sm:flex-none">
+                 <select
+                   aria-label="PDF template"
+                   value={templateId}
+                   onChange={(e) => setTemplateId(e.target.value)}
+                   className="bg-transparent text-sm w-full outline-none text-foreground max-w-[150px] truncate"
+                 >
+                   {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                 </select>
+              </div>
+
+              <div className="flex items-center bg-muted py-1.5 px-3 rounded-lg border border-border flex-1 sm:flex-none">
                  <select 
+                   aria-label="LaTeX template"
                    value={latexTemplate} 
                    onChange={(e) => { setLatexTemplate(e.target.value); setGeneratedLatex(''); setShowLatexView(false); }}
                    className="bg-transparent text-sm w-full outline-none text-foreground max-w-[150px] truncate"
@@ -218,12 +244,12 @@ export default function ResumeBuilder() {
                 disabled={isGeneratingLatex}
                 className="flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium shrink-0 disabled:opacity-50"
               >
-                {isGeneratingLatex ? <><Loader2 size={16} className="animate-spin" /> ...</> : showLatexView ? <><LayoutTemplate size={16} /> View HTML Preview</> : <><FileText size={16} /> View LaTeX Code</>}
+                {isGeneratingLatex ? <><Loader2 size={16} className="animate-spin" /> ...</> : showLatexView ? <><LayoutTemplate size={16} /> View Preview</> : <><FileText size={16} /> View LaTeX Code</>}
               </button>
 
               {!showLatexView && (
                 <button onClick={handleDownloadPDF} disabled={isCompilingPDF} className="flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium shrink-0 disabled:opacity-50">
-                  {isCompilingPDF ? <><Loader2 size={16} className="animate-spin" /> Compiling...</> : <><Download size={16} /> Download A4 PDF</>}
+                  {isCompilingPDF ? <><Loader2 size={16} className="animate-spin" /> Compiling...</> : <><Download size={16} /> Download PDF</>}
                 </button>
               )}
             </div>
@@ -291,17 +317,11 @@ export default function ResumeBuilder() {
               </div>
            ) : (
             <>
-             <div className="mb-4 bg-primary/10 border border-primary/30 p-3 rounded-lg flex items-start gap-2 text-foreground">
-               <Info size={18} className="shrink-0 mt-0.5" />
-               <p className="text-sm"><strong>Note:</strong> What you see below is what you get. Click <strong>Download A4 PDF</strong> to download exactly this preview as a PDF.</p>
-             </div>
-             <div ref={resumeRef}>
-               <ResumeTemplate 
-                 content={generatedMd} 
-                 variant={latexTemplate as any} 
-                 fontStyle={latexFont.toLowerCase().includes('sans') ? 'sans' : latexFont.toLowerCase().includes('serif') ? 'serif' : latexFont.toLowerCase().includes('mono') ? 'mono' : 'sans'} 
-               />
-             </div>
+             {resumeData ? (
+               <ResumePreview source={findTemplate(templateId).source} data={resumeData} options={renderOptions} />
+             ) : (
+               <p role="alert" className="text-sm text-muted-foreground">Resume data is not valid JSON. Use Edit Data to fix it.</p>
+             )}
             </>
            )}
         </div>
