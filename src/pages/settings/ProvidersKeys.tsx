@@ -3,7 +3,7 @@ import { Reorder, useDragControls } from 'motion/react';
 import { ArrowDown, ArrowUp, ChevronDown, Copy, Eye, EyeOff, GripVertical, Loader2, Plus, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
-import { useStore, type ApiKeyItem } from '../../store/useStore';
+import { ensureVaultUnlocked, useStore, type ApiKeyItem } from '../../store/useStore';
 import { toKeyItems } from '../../lib/db';
 import { classifyError, type AIErrorKind } from '../../lib/ai/errors';
 import { readKeyUsage, type KeyUsage } from '../../lib/ai/usage';
@@ -312,7 +312,7 @@ function PasteKey({ onAdded }: { onAdded: (id: ProviderId) => void }) {
 }
 
 export default function ProvidersKeys() {
-  const { preferences, updatePreferences } = useStore();
+  const { preferences, updatePreferences, vault } = useStore();
   const [searchParams] = useSearchParams();
   const requested = searchParams.get('open');
   const [open, setOpen] = useState<string | null>(() =>
@@ -332,6 +332,16 @@ export default function ProvidersKeys() {
         title="Providers & Keys"
         description="Keys stay in this browser and go straight to the provider. Nothing passes through skillDB servers (there are none)."
       />
+      {vault.meta && !vault.unlocked ? (
+        <div className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-3">
+          <h3 className="font-medium">Keys are locked</h3>
+          <p className="text-sm text-muted-foreground">Your keys are encrypted with the vault passphrase. Unlock to view, test or edit them.</p>
+          <button onClick={() => void ensureVaultUnlocked()} className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium">
+            Unlock
+          </button>
+        </div>
+      ) : (
+      <>
       <PasteKey onAdded={setOpen} />
       <div className="space-y-2">
         {PROVIDER_IDS.map((id) => (
@@ -364,6 +374,8 @@ export default function ProvidersKeys() {
           />
         </SettingRow>
       </div>
+      </>
+      )}
     </>
   );
 }

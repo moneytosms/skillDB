@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PREFERENCES, emptyApiKeys, type AppPreferences } from '../../store/useStore';
 import type { CatalogModel } from './modelsDev';
-import { cheapestStructured, resolveRoute, runWithFallback } from './routing';
+import { cheapestStructured, isUsable, resolveRoute, runWithFallback } from './routing';
 
 const catalog: CatalogModel[] = [
   { provider: 'openai', id: 'big', name: 'Big', structured: true, costIn: 5, costOut: 15 },
@@ -60,5 +60,14 @@ describe('runWithFallback', () => {
   it('throws the last error when every model fails', async () => {
     const run = vi.fn().mockRejectedValueOnce(new Error('one')).mockRejectedValueOnce(new Error('two'));
     await expect(runWithFallback(route, run)).rejects.toThrow('two');
+  });
+});
+
+describe('isUsable', () => {
+  it('counts vault-sealed keys so a locked vault prompts instead of showing no model', () => {
+    const sealed = { ...emptyApiKeys(), groq: [{ id: 's', name: 'S', key: 'enc:v1:aaa:bbb' }] };
+    expect(isUsable('groq', sealed, prefs)).toBe(true);
+    expect(isUsable('openai', sealed, prefs)).toBe(false);
+    expect(isUsable('ollama', sealed, prefs)).toBe(true);
   });
 });

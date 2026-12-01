@@ -1,4 +1,5 @@
-import type { ApiKeys, AppPreferences } from '../../store/useStore';
+import type { ApiKeyItem, ApiKeys, AppPreferences } from '../../store/useStore';
+import { isEncrypted } from '../vault';
 import { classifyError } from './errors';
 import type { CatalogModel } from './modelsDev';
 import { providerDef, type ProviderId } from './providers';
@@ -23,7 +24,9 @@ export const refKey = (r: ModelRef) => `${r.provider}:${r.model}`;
 export function isUsable(provider: ProviderId, apiKeys: ApiKeys, prefs: AppPreferences): boolean {
   const def = providerDef(provider);
   if (!(prefs.baseURLs?.[provider] || def.baseURL)) return false;
-  return !!def.keyOptional || parseKeys(apiKeys[provider]).length > 0;
+  // Sealed keys count: a locked vault should prompt for the passphrase, not claim there is no model.
+  const sealed = Array.isArray(apiKeys[provider]) && (apiKeys[provider] as ApiKeyItem[]).some((k) => k.enabled !== false && isEncrypted(k.key));
+  return !!def.keyOptional || sealed || parseKeys(apiKeys[provider]).length > 0;
 }
 
 /** Cheapest model (input + output price) that supports structured output, among providers with a key. */
