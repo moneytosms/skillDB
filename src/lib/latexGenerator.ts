@@ -1,3 +1,18 @@
+export function escapeLatex(str: string | undefined | null): string {
+  if (!str) return '';
+  return String(str)
+    .replace(/\\/g, '\\textbackslash ')
+    .replace(/&/g, '\\&')
+    .replace(/%/g, '\\%')
+    .replace(/\$/g, '\\$')
+    .replace(/#/g, '\\#')
+    .replace(/_/g, '\\_')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
+    .replace(/~/g, '\\textasciitilde ')
+    .replace(/\^/g, '\\textasciicircum ');
+}
+
 export function jsonToLatex(jsonString: string, variant: string, fontStyle: string): string {
   let data;
   try {
@@ -8,20 +23,7 @@ export function jsonToLatex(jsonString: string, variant: string, fontStyle: stri
 
   const { personalInfo = {}, education = [], experience = [], projects = [], skills = {}, certifications = [], awards = [], coverLetter } = data;
 
-  const esc = (str: string | undefined | null) => {
-    if (!str) return '';
-    return String(str)
-      .replace(/\\/g, '\\textbackslash ')
-      .replace(/&/g, '\\&')
-      .replace(/%/g, '\\%')
-      .replace(/\$/g, '\\$')
-      .replace(/#/g, '\\#')
-      .replace(/_/g, '\\_')
-      .replace(/\{/g, '\\{')
-      .replace(/\}/g, '\\}')
-      .replace(/~/g, '\\textasciitilde ')
-      .replace(/\^/g, '\\textasciicircum ');
-  };
+  const esc = escapeLatex;
 
   const getFontPackage = (style: string) => {
     if (style === 'serif') return '\\usepackage{libertine}';

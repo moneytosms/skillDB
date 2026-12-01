@@ -18,8 +18,6 @@ export default function History() {
     setIsCompilingPDF(true);
     let latexData = '';
     try {
-      // Need to import generateLaTeXResume and latexTemplates or just fallback.
-      // Since generateLaTeXResume might need prompt and etc, perhaps just use the print HTML for history. Wait, History only has JSON content. It doesn't store the generated LaTeX. So we can't easily compile the actual LaTeX.
     } catch (err: any) {
     } finally {
       setIsCompilingPDF(false);
