@@ -1,15 +1,20 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
-import { DirectChatTransport, ToolLoopAgent, lastAssistantMessageIsCompleteWithToolCalls } from 'ai';
+import { DirectChatTransport, ToolLoopAgent, lastAssistantMessageIsCompleteWithToolCalls, type ChatTransport } from 'ai';
 import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { ensureVaultUnlocked, useStore } from '../../store/useStore';
 import { taskModel } from '../../lib/ai/taskModel';
-import { getPrompt } from '../../lib/ai/prompts';
+import { COACH_PRESETS, getPrompt, promptDef } from '../../lib/ai/prompts';
 import { coachTools, type CoachUIMessage } from '../../lib/ai/coachTools';
 import { aiErrorMessage } from '../../lib/ai/useAI';
 import { branchThread, getThread, messageText, updateThread, type Thread } from '../../lib/chat/threads';
+import { ATTACHMENT_PREFIX, attachmentPart, attachmentText } from '../../lib/chat/attachments';
 import { ChatMessage } from './ChatMessage';
-import { PromptBar, estimateTokens } from './PromptBar';
+import { PromptBar, estimateTokens, type Attachment } from './PromptBar';
+import { MockInterview } from './MockInterview';
+import { Markdown } from './Markdown';
+import { cn } from '../../lib/utils';
 
 type ChatViewProps = {
   thread: Thread;
@@ -19,21 +24,36 @@ type ChatViewProps = {
   onSelectThread?: (thread: Thread) => void;
 };
 
-const SUGGESTIONS = [
-  'Ask me a behavioral question',
-  'What are my strengths?',
-  'Any resume gaps to address?',
-  'Help me introduce myself',
-];
+const presetLabel = (id: string) => COACH_PRESETS.find((p) => p.id === id)?.label ?? promptDef(id).label;
 
 export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
   const profile = useStore((s) => s.profile);
-  const instructions =
-    getPrompt(thread.preset) +
-    (thread.includeProfile ? '\n\nUser profile (JSON, ids are needed for tool calls):\n' + JSON.stringify(profile) : '');
+  // Subscribe so prompt overrides from Settings > Prompts re-render this view.
+  useStore((s) => s.preferences.prompts);
+  const [preset, setPreset] = useState(thread.preset);
+  const [includeProfile, setIncludeProfile] = useState(thread.includeProfile);
+  const [summary, setSummary] = useState(thread.summary);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [mockOpen, setMockOpen] = useState(false);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
 
-  const agent = useMemo(() => new ToolLoopAgent({ model: taskModel('chat'), instructions, tools: coachTools }), [instructions]);
-  const transport = useMemo(() => new DirectChatTransport({ agent }), [agent]);
+  const instructions =
+    getPrompt(preset) +
+    (includeProfile ? '\n\nUser profile (JSON, ids are needed for tool calls):\n' + JSON.stringify(profile) : '');
+
+  // useChat builds its Chat once per id, so the transport must stay stable and read the latest instructions per request.
+  const instructionsRef = useRef(instructions);
+  instructionsRef.current = instructions;
+  const transport = useMemo<ChatTransport<CoachUIMessage>>(() => {
+    const direct = () =>
+      new DirectChatTransport({
+        agent: new ToolLoopAgent({ model: taskModel('chat'), instructions: instructionsRef.current, tools: coachTools }),
+      }) as unknown as ChatTransport<CoachUIMessage>;
+    return {
+      sendMessages: (opts) => direct().sendMessages(opts),
+      reconnectToStream: (opts) => direct().reconnectToStream(opts),
+    };
+  }, []);
 
   const { messages, sendMessage, regenerate, stop, status, error, setMessages, addToolOutput } = useChat<CoachUIMessage>({
     id: thread.id,
@@ -63,6 +83,13 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
     })();
   }, [status, busy, messages, thread.id, thread.title, onSaved]);
 
+  // Persist after a tool decision: the tick renders after addToolOutput has updated the messages.
+  const [decisionTick, setDecisionTick] = useState(0);
+  useEffect(() => {
+    if (!decisionTick) return;
+    void updateThread(thread.id, { messages }).then(() => onSaved?.());
+  }, [decisionTick]);
+
   // Auto-scroll while streaming unless the user scrolled up.
   const scrollRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -75,10 +102,28 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
     if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   };
 
+  const attach = (files: FileList | File[]) => {
+    for (const file of Array.from(files)) {
+      const id = crypto.randomUUID();
+      setAttachments((list) => [...list, { id, name: file.name, text: null }]);
+      attachmentText(file)
+        .then((text) => setAttachments((list) => list.map((a) => (a.id === id ? { ...a, text } : a))))
+        .catch((err) => {
+          setAttachments((list) => list.filter((a) => a.id !== id));
+          toast.error(`Could not read ${file.name}. ${err instanceof Error ? err.message : ''}`.trim());
+        });
+    }
+  };
+
   const send = async (text: string) => {
+    const ready = attachments.filter((a): a is Attachment & { text: string } => a.text !== null);
+    if (!text && !ready.length) return;
     if (!(await ensureVaultUnlocked())) return;
     stick.current = true;
-    await sendMessage({ text });
+    setAttachments([]);
+    await sendMessage({
+      parts: [{ type: 'text', text: text || 'See the attached file.' }, ...ready.map((a) => attachmentPart(a.name, a.text))],
+    });
   };
 
   const retry = async () => {
@@ -88,70 +133,146 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
 
   const editResend = async (index: number, text: string) => {
     if (!(await ensureVaultUnlocked())) return;
+    const kept = messages[index].parts.filter((p) => p.type === 'text' && p.text.startsWith(ATTACHMENT_PREFIX));
     setMessages(messages.slice(0, index));
     stick.current = true;
-    await sendMessage({ text });
+    await sendMessage({ parts: [{ type: 'text', text }, ...kept] });
   };
 
   const branch = async (messageId: string) => {
-    const next = await branchThread({ ...thread, messages }, messageId);
+    const next = await branchThread({ ...thread, preset, includeProfile, messages }, messageId);
     onSelectThread?.(next);
+  };
+
+  const choosePreset = async (id: string) => {
+    setPreset(id);
+    await updateThread(thread.id, { preset: id });
+    onSaved?.();
+  };
+
+  const toggleProfile = async (checked: boolean) => {
+    setIncludeProfile(checked);
+    await updateThread(thread.id, { includeProfile: checked });
+    onSaved?.();
+  };
+
+  const finishMock = async (text: string) => {
+    const fresh = await getThread(thread.id);
+    setSummary(fresh?.summary ?? text);
+    setSummaryOpen(true);
+    setMockOpen(false);
+    onSaved?.();
   };
 
   const tokens = estimateTokens(instructions.length + messages.reduce((n, m) => n + messageText(m).length, 0));
 
   return (
-    <div className="flex flex-col flex-1 min-h-0">
-      <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto p-4 md:p-6 bg-background md:border-x border-border space-y-6">
-        {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
-            <p className="text-sm text-muted-foreground">Ask about your profile, practice an interview, or pick a starter.</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => void send(s)}
-                  className="px-3 py-1.5 text-xs bg-secondary text-secondary-foreground border border-border rounded-full hover:bg-accent transition-colors"
-                >
-                  {s}
-                </button>
-              ))}
+    <div
+      className="flex flex-col flex-1 min-h-0"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        attach(e.dataTransfer.files);
+      }}
+    >
+      <div className="bg-card md:border-x border-b border-border px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <span className="font-medium">{presetLabel(preset)}</span>
+        <label className="flex items-center gap-2 text-muted-foreground">
+          <input type="checkbox" checked={includeProfile} onChange={(e) => void toggleProfile(e.target.checked)} />
+          Include my profile
+        </label>
+        <button
+          type="button"
+          onClick={() => setMockOpen((o) => !o)}
+          aria-pressed={mockOpen}
+          className="ml-auto px-3 py-1.5 text-xs rounded-lg bg-secondary text-secondary-foreground border border-border hover:bg-accent transition-colors"
+        >
+          Mock interview
+        </button>
+        {summary && (
+          <details open={summaryOpen} onToggle={(e) => setSummaryOpen(e.currentTarget.open)} className="w-full">
+            <summary className="cursor-pointer text-xs text-muted-foreground">Mock interview summary</summary>
+            <div className="mt-2 max-h-64 overflow-y-auto">
+              <Markdown>{summary}</Markdown>
             </div>
-          </div>
-        )}
-        {messages.map((m, i) => (
-          <ChatMessage
-            key={m.id}
-            message={m}
-            isLast={i === messages.length - 1}
-            busy={busy}
-            onRegenerate={() => void retry()}
-            onEditResend={(text) => void editResend(i, text)}
-            onBranch={() => void branch(m.id)}
-            onToolDecide={(tool, toolCallId, output) => void addToolOutput({ tool, toolCallId, output: output as never })}
-          />
-        ))}
-        {status === 'submitted' && (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 size={16} className="animate-spin" />
-            Coach is thinking...
-          </div>
-        )}
-        {error && (
-          <div role="alert" className="bg-destructive/10 border border-border rounded-xl p-3 text-sm flex items-center justify-between gap-3">
-            <span>{aiErrorMessage(error)}</span>
-            <button
-              type="button"
-              onClick={() => void retry()}
-              className="px-3 py-1.5 text-xs rounded-lg bg-secondary text-secondary-foreground border border-border hover:bg-accent shrink-0"
-            >
-              Retry
-            </button>
-          </div>
+          </details>
         )}
       </div>
-      <PromptBar status={status} onSend={(t) => void send(t)} onStop={() => void stop()} tokens={tokens} />
+      {mockOpen ? (
+        <div className="flex-1 overflow-y-auto bg-background md:border-x border-border">
+          <MockInterview thread={{ ...thread, preset, includeProfile, messages, summary }} onFinished={(s) => void finishMock(s)} onClose={() => setMockOpen(false)} />
+        </div>
+      ) : (
+        <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto p-4 md:p-6 bg-background md:border-x border-border space-y-6">
+          {messages.length === 0 && (
+            <div className="flex flex-col items-center justify-center min-h-full gap-4 text-center">
+              <p className="text-sm text-muted-foreground">Pick a focus for this chat, or just start typing.</p>
+              <div className="grid gap-2 sm:grid-cols-2 w-full max-w-2xl" role="group" aria-label="Presets">
+                {COACH_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => void choosePreset(p.id)}
+                    aria-pressed={p.id === preset}
+                    className={cn(
+                      'text-left bg-card border rounded-xl shadow-sm px-4 py-3 hover:bg-secondary transition-colors',
+                      p.id === preset ? 'border-primary' : 'border-border',
+                    )}
+                  >
+                    <span className="block text-sm font-medium">{p.label}</span>
+                    <span className="block text-xs text-muted-foreground">{p.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {messages.map((m, i) => (
+            <ChatMessage
+              key={m.id}
+              message={m}
+              isLast={i === messages.length - 1}
+              busy={busy}
+              onRegenerate={() => void retry()}
+              onEditResend={(text) => void editResend(i, text)}
+              onBranch={() => void branch(m.id)}
+              onToolDecide={(tool, toolCallId, output) =>
+                void Promise.resolve(addToolOutput({ tool, toolCallId, output: output as never })).then(() => setDecisionTick((t) => t + 1))
+              }
+            />
+          ))}
+          {status === 'submitted' && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 size={16} className="animate-spin" />
+              Coach is thinking...
+            </div>
+          )}
+          {error && (
+            <div role="alert" className="bg-destructive/10 border border-border rounded-xl p-3 text-sm flex items-center justify-between gap-3">
+              <span>{aiErrorMessage(error)}</span>
+              <button
+                type="button"
+                onClick={() => void retry()}
+                className="px-3 py-1.5 text-xs rounded-lg bg-secondary text-secondary-foreground border border-border hover:bg-accent shrink-0"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      <PromptBar
+        status={status}
+        onSend={(t) => void send(t)}
+        onStop={() => void stop()}
+        tokens={tokens}
+        disabled={mockOpen}
+        attachments={attachments}
+        onAttach={attach}
+        onRemoveAttachment={(id) => setAttachments((list) => list.filter((a) => a.id !== id))}
+      />
     </div>
   );
 }

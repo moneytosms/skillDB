@@ -49,6 +49,20 @@ describe('ThreadList', () => {
     const onSelect = vi.fn();
     render(<ThreadList onSelect={onSelect} />);
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
-    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ title: 'New chat' })));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Coach \(general\)/ }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ title: 'New chat', preset: 'coach' })));
+  });
+
+  it('starts a chat from a preset', async () => {
+    const onSelect = vi.fn();
+    render(<ThreadList onSelect={onSelect} />);
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    const items = screen.getAllByRole('menuitem');
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.click(screen.getByRole('menuitem', { name: /Salary negotiation/ }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ title: 'Salary negotiation', preset: 'coach-salary' })));
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });
