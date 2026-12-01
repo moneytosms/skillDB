@@ -21,11 +21,6 @@ const executeWithRotation = async (providerName: string, keysInput: any, operati
     keys = keysInput.map(k => typeof k === 'string' ? k.trim() : (k.key || '').trim()).filter(k => k.length > 0);
   }
 
-  if (providerName === 'gemini' && keys.length === 0) {
-     const envKey = process.env.GEMINI_API_KEY || (import.meta as any).env?.VITE_GEMINI_API_KEY;
-     if (envKey) keys = envKey.split(',').map((k: string) => k.trim()).filter((k: string) => k.length > 0);
-  }
-  
   if (keys.length === 0) throw new Error(`No ${providerName.toUpperCase()} API key found. Please add it in settings.`);
   
   // Shuffle the keys to balance load

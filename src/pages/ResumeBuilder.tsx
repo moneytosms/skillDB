@@ -47,7 +47,7 @@ export default function ResumeBuilder() {
     };
 
     // Check if API key is present
-    if (preferences.aiProvider === 'gemini' && !hasKeys(apiKeys.gemini) && !(import.meta as any).env?.VITE_GEMINI_API_KEY && !process.env.GEMINI_API_KEY) {
+    if (preferences.aiProvider === 'gemini' && !hasKeys(apiKeys.gemini)) {
       setError('No Gemini API key found. Please add it in Settings.');
       return;
     }
