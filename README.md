@@ -14,15 +14,15 @@ It acts as a personal career vault, storing all your experiences, projects, educ
 
 ## Features
 
-- **Local Vault**: All your data is stored locally in your browser leveraging local storage. No databases, no tracking.
+- **Local Vault**: All your data is stored locally in your browser (IndexedDB). No servers, no tracking.
 - **Magic Import**: Quickly populate your profile by uploading your existing PDF resume or pasting text. The AI extracts information (including preserving clickable hyperlinks from PDFs) and intelligently merges it with your existing data to ensure no duplicates.
-- **AI Resume Generation**: Contextualizes your profile data against a target job description to build a custom, one-page resume in LaTeX. Choose exactly which experiences and projects to highlight.
-- **True LaTeX Compilation**: Automatically compiles your tailored resume into a beautiful, professional A4 PDF. Alternatively, download the `.tex` source code or open it directly in Overleaf for further customization.
-- **Multiple AI Providers**: Bring your own API key for Google Gemini, OpenAI, Anthropic, or Groq (Llama models). Switch between different models within each provider depending on your needs.
+- **AI Resume Generation**: Contextualizes your profile data against a target job description to build a custom, one-page resume. Choose exactly which experiences and projects to highlight.
+- **Real PDFs in the browser**: Typst compiles your resume to PDF on your device, with a live preview, a design panel (font, size, margins, spacing, section order) and fit to one page. You can still download `.tex` or open it in Overleaf.
+- **Multiple AI Providers**: Bring your own keys for Gemini, OpenAI, Anthropic, Groq, OpenRouter, Mistral, Cerebras, DeepSeek, xAI, Together or any OpenAI-compatible endpoint. Keys stay in your browser, with optional passphrase lock, multi-key rotation and per-task model routing.
 - **Interview Coach**: Chat with an AI assistant that holds your entire profile context. Practice for behavioral questions, address resume gaps, and get personalized advice tailored to your career history.
-- **Multiple Resume Templates**: Choose from 6 distinct LaTeX templates (Standard, Modern, Executive, Compact, Primary Box, Red Accent) along with customizable font and style options.
+- **Multiple Resume Templates**: Choose from 6 Typst templates (Standard, Modern, Executive, Compact, Primary Box, Red Accent), or edit the template source directly in power mode.
 - **Export & Import**: Full data portability via JSON export/import. Keep your profile securely backed up. You can also completely reset your local data at any time from Settings.
-- **History Tracking**: Automatically saves the resumes you generate so you can look back at past tailored versions.
+- **History Tracking**: Saves every generated resume, plus the exact PDF you downloaded, so you can re-download it byte for byte.
 - **Light & Dark Mode**: A beautiful interface inspired by modern design principles.
 
 ## Getting Started

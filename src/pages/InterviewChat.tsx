@@ -188,10 +188,11 @@ export default function InterviewChat() {
           ) : (
             <button
               type="submit"
-              disabled={!input.trim() || isLoading}
+              aria-label="Send"
+              disabled={!input.trim()}
               className="bg-primary text-primary-foreground p-3 rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0 h-[52px] w-[52px] flex items-center justify-center"
             >
-              <Send size={20} className={cn(input.trim() && !isLoading ? 'ml-1' : '')} />
+              <Send size={20} className={cn(input.trim() ? 'ml-1' : '')} />
             </button>
           )}
         </form>

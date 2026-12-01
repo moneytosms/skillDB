@@ -453,7 +453,7 @@ export default function ResumeBuilder() {
           <div className="bg-card w-[400px] h-full shadow-2xl flex flex-col border-l border-border">
             <div className="p-4 border-b border-border flex justify-between items-center">
               <h2 className="font-semibold flex items-center gap-2 text-foreground"><History size={18} /> Generated Resumes</h2>
-              <button onClick={() => setShowHistory(false)} className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted">
+              <button onClick={() => setShowHistory(false)} aria-label="Close history" className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted">
                 <X size={20} />
               </button>
             </div>
@@ -465,6 +465,7 @@ export default function ResumeBuilder() {
                   <div key={r.id} className="bg-muted border border-border p-3 rounded-lg flex flex-col gap-2 relative">
                      <button 
                        onClick={() => deleteResume(r.id)}
+                       aria-label="Delete resume"
                        className="absolute top-2 right-2 text-muted-foreground hover:text-destructive p-1"
                      >
                        <X size={14} />

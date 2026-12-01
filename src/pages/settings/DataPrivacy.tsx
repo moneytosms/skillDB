@@ -506,7 +506,7 @@ export default function DataPrivacy() {
             <h3 id="danger-h" className="font-medium text-destructive">Delete all data</h3>
             <p className="text-sm text-muted-foreground mt-1">Removes your vault, resumes, settings, API keys and backups from this browser. This cannot be undone.</p>
           </div>
-          <button onClick={() => setConfirmReset(true)} className="flex items-center gap-2 bg-destructive text-white px-4 py-2 rounded-md hover:bg-destructive/90 shrink-0 text-sm font-medium">
+          <button onClick={() => setConfirmReset(true)} className="flex items-center gap-2 bg-destructive text-destructive-foreground px-4 py-2 rounded-md hover:bg-destructive/90 shrink-0 text-sm font-medium">
             <AlertTriangle size={16} /> Delete everything
           </button>
         </section>

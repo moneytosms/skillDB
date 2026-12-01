@@ -78,7 +78,7 @@ export function ConfirmDialog({
             onClick={onConfirm}
             disabled={confirmWord !== undefined && typed !== confirmWord}
             className={`px-4 py-2 disabled:opacity-50 disabled:pointer-events-none rounded-md text-sm font-medium transition-colors ${
-              destructive ? 'bg-destructive text-white hover:bg-destructive/90' : 'bg-primary text-primary-foreground hover:bg-primary/90'
+              destructive ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : 'bg-primary text-primary-foreground hover:bg-primary/90'
             }`}
           >
             {confirmLabel}

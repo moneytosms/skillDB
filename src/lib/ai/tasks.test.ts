@@ -1,0 +1,56 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { generateText, TypeValidationError } from 'ai';
+import { DEFAULT_PREFERENCES, emptyApiKeys, useStore } from '../../store/useStore';
+import { recordKeyUsage, recordUsage } from './usage';
+import { generateJSONResume } from './tasks';
+
+vi.mock('ai', async (orig) => ({ ...(await orig<typeof import('ai')>()), generateText: vi.fn() }));
+vi.mock('./providers', async (orig) => ({ ...(await orig<typeof import('./providers')>()), getModel: vi.fn(() => ({})) }));
+vi.mock('./usage', () => ({ recordUsage: vi.fn(), recordKeyUsage: vi.fn() }));
+
+const gen = vi.mocked(generateText);
+const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15 };
+const resume = {
+  personalInfo: { name: 'Ada', email: '', phone: '', location: '', linkedin: '', github: '', leetcode: '', codeforces: '', website: '' },
+  education: [], experience: [], projects: [], certifications: [], awards: [], coverLetter: '',
+  skills: [{ category: 'Languages', value: 'TS' }],
+};
+
+const useProvider = (provider: 'gemini' | 'anthropic') =>
+  useStore.setState({
+    apiKeys: { ...emptyApiKeys(), [provider]: [{ id: 'k1', name: 'K', key: 'secret' }] },
+    preferences: { ...DEFAULT_PREFERENCES, aiProvider: provider, aiModel: 'm' },
+  });
+
+describe('generateStructured via generateJSONResume', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useProvider('gemini');
+  });
+
+  it('retries once with the validation error when the output misses the schema', async () => {
+    gen
+      .mockRejectedValueOnce(new TypeValidationError({ value: {}, cause: new Error('skills missing') }))
+      .mockResolvedValueOnce({ output: resume, totalUsage: usage } as never);
+    const json = JSON.parse(await generateJSONResume('Backend role', '{}'));
+    expect(gen).toHaveBeenCalledTimes(2);
+    expect(gen.mock.calls[1][0].prompt).toContain('did not match the required JSON schema');
+    expect(gen.mock.calls[1][0].prompt).toContain('skills missing');
+    expect(json.skills).toEqual({ Languages: 'TS' });
+    expect(recordUsage).toHaveBeenCalledWith('gemini', 'm', usage);
+    expect(recordKeyUsage).toHaveBeenCalledWith('k1', usage, undefined);
+  });
+
+  it('does not retry errors that are not schema failures', async () => {
+    gen.mockRejectedValue(new Error('network down'));
+    await expect(generateJSONResume('Backend role', '{}')).rejects.toThrow('network down');
+    expect(gen).toHaveBeenCalledTimes(1);
+  });
+
+  it('caps Anthropic output tokens by default', async () => {
+    useProvider('anthropic');
+    gen.mockResolvedValueOnce({ output: resume, totalUsage: usage } as never);
+    await generateJSONResume('Backend role', '{}');
+    expect(gen.mock.calls[0][0].maxOutputTokens).toBe(4096);
+  });
+});
