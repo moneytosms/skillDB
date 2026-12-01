@@ -42,9 +42,41 @@ const SECTION_FOR: Record<string, string> = {
   miscellaneous: 'other',
 };
 
-function fixHref(target: string): string | undefined {
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Parsed entries carry fresh parser ids, so map a target onto the matching Vault entry
+ * (same company+role / institution / name / title, bullet with the same text).
+ * No match -> just the section, without focus.
+ */
+export function toVaultTarget(target: string, parsed: ProfileData, vault: ProfileData): string | undefined {
+  const [root, id, , bulletId] = target.split('/');
+  if (!id || root === 'personalInfo') return target;
+  const pick = <T extends { id: string }>(from: T[], to: T[], key: (x: T) => string) => {
+    const src = from.find((x) => x.id === id);
+    return src && to.find((x) => norm(key(x)) === norm(key(src)));
+  };
+  if (root === 'experience') {
+    const exp = pick(parsed.experience, vault.experience, (e) => `${e.company} ${e.role}`);
+    if (!exp) return undefined;
+    if (!bulletId) return `experience/${exp.id}`;
+    const text = parsed.experience.find((e) => e.id === id)?.bullets.find((b) => b.id === bulletId)?.text ?? '';
+    const bullet = exp.bullets.find((b) => norm(b.text) === norm(text));
+    return bullet ? `experience/${exp.id}/bullets/${bullet.id}` : `experience/${exp.id}`;
+  }
+  const hit =
+    root === 'education' ? pick(parsed.education, vault.education, (e) => e.institution)
+    : root === 'projects' ? pick(parsed.projects, vault.projects, (e) => e.name)
+    : root === 'miscellaneous' ? pick(parsed.miscellaneous, vault.miscellaneous, (e) => e.title)
+    : undefined;
+  return hit ? `${root}/${hit.id}` : undefined;
+}
+
+function fixHref(target: string, parsed: ProfileData, vault: ProfileData): string | undefined {
   const section = SECTION_FOR[target.split('/')[0]];
-  return section ? `/profile?section=${section}&focus=${target}` : undefined;
+  if (!section) return undefined;
+  const mapped = toVaultTarget(target, parsed, vault);
+  return mapped ? `/profile?section=${section}&focus=${mapped}` : `/profile?section=${section}`;
 }
 
 function progressLabel(progress: ParseProgress | null): string {
@@ -199,7 +231,7 @@ export default function Ats() {
   };
 
   const fixButton = (check: AtsCheck) => {
-    const href = check.fix && fixHref(check.fix.target);
+    const href = check.fix && parsed && fixHref(check.fix.target, parsed.profile, profile);
     if (!check.fix || !href) return null;
     const bullet = canRewrite && parsed && check.fix.kind === 'field' ? findBullet(parsed.profile, check.fix.target) : undefined;
     const link = (
@@ -439,7 +471,7 @@ export default function Ats() {
             )}
           </section>
 
-          <AiAtsReview resumeText={parsed.lines.map((l) => l.text).join('\n')} jd={jd} profile={parsed.profile} />
+          <AiAtsReview resumeText={parsed.lines.map((l) => l.text).join('\n')} jd={jd} profile={profile} />
 
           <AtsView parsed={parsed} />
         </>

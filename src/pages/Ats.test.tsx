@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import Ats from './Ats';
+import Ats, { toVaultTarget } from './Ats';
 
 const RESUME = `Jane Doe
 jane@example.com
@@ -57,5 +57,22 @@ describe('Ats page', () => {
     await userEvent.click(fix);
 
     expect(screen.getByTestId('location').textContent).toBe('/profile?section=personal&focus=personalInfo/phone');
+  });
+});
+
+describe('toVaultTarget', () => {
+  const exp = (id: string, bid: string, text: string) => ({ id, company: 'Acme', role: 'Engineer', startDate: '', endDate: '', current: false, bullets: [{ id: bid, text, skills: [] }] });
+  const base = { personalInfo: {} as never, projects: [], education: [], skills: [], miscellaneous: [] };
+  const parsed = { ...base, experience: [exp('p1', 'pb', 'Cut costs 30%.')] };
+  const vault = { ...base, experience: [exp('v1', 'vb', 'cut costs 30%')] };
+
+  it('maps parser ids onto matching Vault entries', () => {
+    expect(toVaultTarget('experience/p1/bullets/pb', parsed, vault)).toBe('experience/v1/bullets/vb');
+    expect(toVaultTarget('experience/p1', parsed, vault)).toBe('experience/v1');
+    expect(toVaultTarget('personalInfo/phone', parsed, vault)).toBe('personalInfo/phone');
+  });
+
+  it('drops focus when nothing in the Vault matches', () => {
+    expect(toVaultTarget('experience/p1', parsed, { ...vault, experience: [] })).toBeUndefined();
   });
 });
