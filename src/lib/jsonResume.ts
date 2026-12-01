@@ -1,19 +1,9 @@
 import type { ProfileData } from '../store/useStore';
-import { miscKind, normalizeProfile } from './profile';
+import { isoDate, miscKind, normalizeProfile } from './profile';
+
+export { isoDate };
 
 // JSON Resume (https://jsonresume.org/schema) <-> skillDB profile. Unknown fields are dropped on import.
-
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-
-/** skillDB dates ("2024-03", "Mar 2024", "2024") -> ISO 8601 "YYYY[-MM[-DD]]" the schema accepts, or undefined. */
-export function isoDate(d: string | undefined): string | undefined {
-  const s = (d ?? '').trim();
-  if (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(s)) return s;
-  const year = /\b(19|20)\d{2}\b/.exec(s)?.[0];
-  if (!year) return undefined;
-  const month = MONTHS.findIndex((m) => s.toLowerCase().includes(m));
-  return month >= 0 ? `${year}-${String(month + 1).padStart(2, '0')}` : year;
-}
 
 const url = (u: string | undefined) => (!u ? undefined : /^https?:\/\//i.test(u) ? u : `https://${u}`);
 const compact = <T extends object>(o: T) =>

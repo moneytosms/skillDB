@@ -46,3 +46,14 @@ it('profileToResume renders with every template', async () => {
   const pdf = await compileTest(findTemplate('standard').source, data, DEFAULT_OPTIONS, 'pdf');
   expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe('%PDF-');
 }, 60_000);
+
+it('normalises dates for the month pickers and reads "Present"', () => {
+  const p = normalizeProfile({
+    experience: [
+      { company: 'A', startDate: '2013-12-01', endDate: 'Present' },
+      { company: 'B', startDate: 'Aug 2019', endDate: '2021', current: false },
+    ],
+  });
+  expect(p.experience[0]).toMatchObject({ startDate: '2013-12', endDate: '', current: true });
+  expect(p.experience[1]).toMatchObject({ startDate: '2019-08', endDate: '2021', current: false });
+});

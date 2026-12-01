@@ -19,6 +19,22 @@ export const textToBullets = (text: string): Bullet[] =>
     .filter(Boolean)
     .map((t) => newBullet(t));
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** skillDB dates ("2024-03", "Mar 2024", "2024") -> ISO 8601 "YYYY[-MM[-DD]]" the schema accepts, or undefined. */
+export function isoDate(d: string | undefined): string | undefined {
+  const s = (d ?? '').trim();
+  if (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(s)) return s;
+  const year = /\b(19|20)\d{2}\b/.exec(s)?.[0];
+  if (!year) return undefined;
+  const month = MONTHS.findIndex((m) => s.toLowerCase().includes(m));
+  return month >= 0 ? `${year}-${String(month + 1).padStart(2, '0')}` : year;
+}
+
+/** Any date -> "YYYY-MM" for the month pickers when a month is known; otherwise kept as written. */
+const toMonth = (d: string) => (/^\d{4}-\d{2}/.test(isoDate(d) ?? '') ? isoDate(d)!.slice(0, 7) : d);
+const isPresent = (d: unknown) => typeof d === 'string' && /^(present|current|now|ongoing)$/i.test(d.trim());
+
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
@@ -42,10 +58,10 @@ export function normalizeProfile(p: any): ProfileData {
     personalInfo: { ...EMPTY_PERSONAL_INFO, ...(p?.personalInfo ?? {}) },
     experience: arr<any>(p?.experience).map((e) => {
       const { description: _old, ...rest } = e ?? {};
-      return withId(e, { ...rest, company: str(e?.company), role: str(e?.role), startDate: str(e?.startDate), endDate: str(e?.endDate), current: !!e?.current, bullets: toBullets(e) });
+      return withId(e, { ...rest, company: str(e?.company), role: str(e?.role), startDate: toMonth(str(e?.startDate)), endDate: isPresent(e?.endDate) ? '' : toMonth(str(e?.endDate)), current: !!e?.current || isPresent(e?.endDate), bullets: toBullets(e) });
     }),
     projects: arr<any>(p?.projects).map((x) => withId(x, { ...x, name: str(x?.name), description: str(x?.description), technologies: arr<string>(x?.technologies) })),
-    education: arr<any>(p?.education).map((x) => withId(x, { ...x, institution: str(x?.institution), degree: str(x?.degree), startDate: str(x?.startDate), endDate: str(x?.endDate), current: !!x?.current })),
+    education: arr<any>(p?.education).map((x) => withId(x, { ...x, institution: str(x?.institution), degree: str(x?.degree), startDate: toMonth(str(x?.startDate)), endDate: isPresent(x?.endDate) ? '' : toMonth(str(x?.endDate)), current: !!x?.current || isPresent(x?.endDate) })),
     skills: arr<any>(p?.skills).map((x) => withId(x, { ...x, category: str(x?.category), items: arr<string>(x?.items) })),
     miscellaneous: arr<any>(p?.miscellaneous).map((x) => withId(x, { ...x, type: str(x?.type), title: str(x?.title), subtitle: str(x?.subtitle), date: str(x?.date), description: str(x?.description) })),
   } as ProfileData;
