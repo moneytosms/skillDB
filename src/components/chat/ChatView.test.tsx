@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 
@@ -201,6 +202,67 @@ describe('ChatView', () => {
     expect(JSON.stringify(user)).toContain('Begin the session. Ask your first question.');
     expect(systemOf(start)).toContain('Project under defence:');
     expect(systemOf(start)).toContain('Name: Payments API');
+  });
+
+  it('titles a defend thread after its project once the first turn ends', async () => {
+    useStore.setState({
+      profile: { ...useStore.getState().profile, projects: [demoProject] },
+    });
+    const thread = await createThread(DEFEND_PRESET);
+    thread.settings = {
+      intensity: 'standard',
+      style: 'mixed',
+      focus: [],
+      projectId: 'p1',
+    };
+    render(<ChatView thread={thread} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start defence' }));
+    await screen.findByRole('button', { name: 'Stop' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy(), { timeout: 3000 });
+    await waitFor(async () => expect((await getThread(thread.id))?.title).toBe('Defend: Payments API'));
+  });
+
+  it('titles a defend thread with no project selected as Defend my project', async () => {
+    const thread = await createThread(DEFEND_PRESET);
+    render(
+      <MemoryRouter>
+        <ChatView thread={thread} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start defence' }));
+    await screen.findByRole('button', { name: 'Stop' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy(), { timeout: 3000 });
+    await waitFor(async () => expect((await getThread(thread.id))?.title).toBe('Defend my project'));
+  });
+
+  it('shows the defend empty-state copy only for the defend preset', async () => {
+    useStore.setState({
+      profile: { ...useStore.getState().profile, projects: [demoProject] },
+    });
+    const defend = await createThread(DEFEND_PRESET);
+    const { unmount } = render(<ChatView thread={defend} />);
+    expect(screen.getByText('Choose a project above, then start the defence.')).toBeTruthy();
+    expect(screen.queryByText('Pick a focus for this chat, or just start typing.')).toBeNull();
+    unmount();
+
+    const coach = await createThread('coach');
+    render(<ChatView thread={coach} />);
+    expect(screen.getByText('Pick a focus for this chat, or just start typing.')).toBeTruthy();
+    expect(screen.queryByText('Choose a project above, then start the defence.')).toBeNull();
+  });
+
+  it('collapses the settings bar once the thread has messages', async () => {
+    const thread = await createThread('coach');
+    thread.messages = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
+    ];
+    render(<ChatView thread={thread} />);
+    expect(screen.queryByRole('radiogroup', { name: 'Intensity' })).toBeNull();
+    const edit = screen.getByRole('button', { name: 'Edit' });
+    expect(edit.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(edit);
+    expect(screen.getByRole('radiogroup', { name: 'Intensity' })).toBeTruthy();
   });
 
   it('Export prompt opens the dialog with the prompt text', async () => {
