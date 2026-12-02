@@ -1,5 +1,4 @@
 import { db } from './db';
-import { buildExport, DEFAULT_GROUPS } from './exportData';
 import { useStore } from '../store/useStore';
 
 // File System Access types are not in TypeScript 5.8's DOM lib.
@@ -71,6 +70,7 @@ export async function runAutoBackup(): Promise<boolean> {
     if ((await handle.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
 
     const { profile, resumes, preferences, apiKeys } = useStore.getState();
+    const { buildExport, DEFAULT_GROUPS } = await import('./exportData');
     const payload = buildExport({ profile, resumes, preferences, apiKeys }, DEFAULT_GROUPS);
     const name = `skilldb-backup-${new Date().toISOString().split('T')[0]}.json`;
 

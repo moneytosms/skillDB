@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Cpu, Download, Keyboard, Monitor, Moon, Sun } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -13,9 +13,10 @@ import {
 import { NAV_ITEMS } from '@/src/lib/nav';
 import type { Theme } from '@/src/lib/theme';
 import { useStore } from '@/src/store/useStore';
-import { ModelPickerDialog } from '@/src/components/ModelSelector';
 import { useOmniboxActions } from '@/src/components/omnibox/useOmniboxActions';
-import { DETECTED_LABEL } from '@/src/components/omnibox/Omnibox';
+import { DETECTED_LABEL } from '@/src/components/omnibox/labels';
+
+const ModelPickerDialog = lazy(() => import('@/src/components/ModelSelector').then((m) => ({ default: m.ModelPickerDialog })));
 
 type Props = {
   open: boolean;
@@ -91,13 +92,17 @@ export function CommandPalette({ open, onOpenChange, onExport, onShortcuts }: Pr
           </CommandGroup>
         </CommandList>
       </CommandDialog>
-      <ModelPickerDialog
-        open={pickModel}
-        onOpenChange={setPickModel}
-        title="Default model"
-        value={{ provider: preferences.aiProvider, model: preferences.aiModel }}
-        onSelect={(ref) => updatePreferences({ aiProvider: ref.provider, aiModel: ref.model })}
-      />
+      {pickModel && (
+        <Suspense fallback={null}>
+          <ModelPickerDialog
+            open={pickModel}
+            onOpenChange={setPickModel}
+            title="Default model"
+            value={{ provider: preferences.aiProvider, model: preferences.aiModel }}
+            onSelect={(ref) => updatePreferences({ aiProvider: ref.provider, aiModel: ref.model })}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

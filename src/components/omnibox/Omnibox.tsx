@@ -1,18 +1,9 @@
 import { useState } from 'react';
 import { ArrowRight, ClipboardPaste } from 'lucide-react';
-import type { Classified } from '../../lib/classify';
+import { DETECTED_LABEL } from './labels';
 import { useOmniboxActions } from './useOmniboxActions';
 
-export const DETECTED_LABEL: Record<Classified['kind'], string> = {
-  'job-description': 'job description',
-  'resume-file': 'skillDB or JSON Resume file',
-  resume: 'resume text',
-  'github-repo': 'GitHub repository',
-  'job-url': 'job posting link',
-  url: 'link',
-  bullet: 'resume bullet',
-  unknown: 'nothing yet',
-};
+export { DETECTED_LABEL } from './labels';
 
 // Paste or drop anything on Home: a job description, a bullet, a GitHub link, a backup file.
 export function Omnibox() {

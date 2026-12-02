@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useStore } from '../store/useStore';
-import { ExportDialog } from './ExportDialog';
 import { daysSince, getSetting, isSafari, isStandalone, setSetting, shouldNag } from '../lib/storageGuard';
+
+const ExportDialog = lazy(() => import('./ExportDialog').then((m) => ({ default: m.ExportDialog })));
 
 export function StorageGuardBanner() {
   const hasVault = useStore((s) => s.profile.experience.length + s.profile.projects.length > 0);
@@ -87,7 +88,11 @@ export function StorageGuardBanner() {
           </button>
         </div>
       </aside>
-      {showExport && <ExportDialog onClose={closeExport} />}
+      {showExport && (
+        <Suspense fallback={null}>
+          <ExportDialog onClose={closeExport} />
+        </Suspense>
+      )}
     </>
   );
 }
