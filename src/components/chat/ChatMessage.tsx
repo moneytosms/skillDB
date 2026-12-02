@@ -3,6 +3,7 @@ import { Copy, GitBranch, Pencil, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CoachToolName, CoachToolOutput, CoachUIMessage } from '../../lib/ai/coachTools';
 import { parseAttachment } from '../../lib/chat/attachments';
+import { stripThink } from '../../lib/chat/stripThink';
 import { cn } from '../../lib/utils';
 import { ToolCallCard } from './ToolCallCard';
 import { Markdown } from './Markdown';
@@ -25,7 +26,12 @@ type ToolPart = { type: string; toolCallId: string; state: string; input?: unkno
 
 /** Message text without attachment parts. */
 const ownText = (message: CoachUIMessage) =>
-  message.parts.map((p) => (p.type === 'text' && !parseAttachment(p.text) ? p.text : '')).join('');
+  message.parts
+    .map((p) => {
+      if (p.type !== 'text' || parseAttachment(p.text)) return '';
+      return message.role === 'user' ? p.text : stripThink(p.text);
+    })
+    .join('');
 
 function AttachmentChip({ name, text }: { name: string; text: string }) {
   return (
@@ -105,21 +111,14 @@ export function ChatMessage({ message, isLast, busy, onRegenerate, onEditResend,
             if (part.type === 'text') {
               const file = parseAttachment(part.text);
               if (file) return <AttachmentChip key={i} name={file.name} text={file.text} />;
-              return isUser ? (
-                <p key={i} className="whitespace-pre-wrap text-sm">
-                  {part.text}
-                </p>
-              ) : (
-                <Markdown key={i}>{part.text}</Markdown>
-              );
-            }
-            if (part.type === 'reasoning') {
-              return (
-                <details key={i} className="text-xs text-muted-foreground">
-                  <summary className="cursor-pointer">Reasoning</summary>
-                  <p className="whitespace-pre-wrap mt-1">{part.text}</p>
-                </details>
-              );
+              if (isUser)
+                return (
+                  <p key={i} className="whitespace-pre-wrap text-sm">
+                    {part.text}
+                  </p>
+                );
+              const answer = stripThink(part.text);
+              return answer ? <Markdown key={i}>{answer}</Markdown> : null;
             }
             if (part.type.startsWith('tool-')) {
               const tp = part as unknown as ToolPart;

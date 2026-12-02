@@ -204,6 +204,20 @@ describe('ChatView', () => {
     expect(systemOf(start)).toContain('Name: Payments API');
   });
 
+  it('titles a thread from the typed text when the first message has an attachment', async () => {
+    const thread = await createThread('coach');
+    render(<ChatView thread={thread} />);
+    const file = new File(['Staff Rust engineer, payments team'], 'job.txt', { type: 'text/plain' });
+    fireEvent.change(screen.getByTestId('attach-input'), { target: { files: [file] } });
+    await screen.findByRole('button', { name: 'Remove job.txt' });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.change(screen.getByPlaceholderText('Type your answer, or ask a question...'), { target: { value: 'Review my CV' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByRole('button', { name: 'Stop' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy(), { timeout: 3000 });
+    await waitFor(async () => expect((await getThread(thread.id))?.title).toBe('Review my CV'));
+  });
+
   it('titles a defend thread after its project once the first turn ends', async () => {
     useStore.setState({
       profile: { ...useStore.getState().profile, projects: [demoProject] },
