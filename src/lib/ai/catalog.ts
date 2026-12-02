@@ -4,7 +4,7 @@ import { useStore } from '../../store/useStore';
 import fallback from './catalog-fallback.json';
 import { slimModelsDev, type CatalogModel, type ModelsDevApi } from './modelsDev';
 import { parseKeys } from './rotation';
-import { PROVIDER_IDS, probeEndpoint, providerDef, type ProviderId } from './providers';
+import { PROVIDER_IDS, type ProviderId } from './providerIds';
 
 export type { CatalogModel };
 
@@ -34,6 +34,7 @@ export function mergeLive(models: CatalogModel[], live: Partial<Record<ProviderI
 }
 
 async function probeLive(): Promise<Partial<Record<ProviderId, string[]>>> {
+  const { providerDef, probeEndpoint } = await import('./providers');
   const { apiKeys, preferences } = useStore.getState();
   const inUse = new Set([preferences.aiProvider, ...Object.values(preferences.routes ?? {}).flatMap((r) => r?.models.map((m) => m.provider) ?? [])]);
   const entries = await Promise.all(

@@ -3,7 +3,7 @@ import { isTaskEnabled, onDeviceModel } from '../ondevice/models';
 import { isEncrypted } from '../vault';
 import { classifyError } from './errors';
 import type { CatalogModel } from './modelsDev';
-import { providerDef, type ProviderId } from './providers';
+import { PROVIDER_FLAGS, type ProviderId } from './providerIds';
 import { parseKeys } from './rotation';
 
 export const TASKS = ['chat', 'tailor', 'extract', 'ats-review', 'rewrite'] as const;
@@ -23,7 +23,7 @@ export type Route = { models: ModelRef[]; temperature?: number; maxTokens?: numb
 export const refKey = (r: ModelRef) => `${r.provider}:${r.model}`;
 
 export function isUsable(provider: ProviderId, apiKeys: ApiKeys, prefs: AppPreferences): boolean {
-  const def = providerDef(provider);
+  const def = PROVIDER_FLAGS[provider];
   if (!(prefs.baseURLs?.[provider] || def.baseURL)) return false;
   // Sealed keys count: a locked vault should prompt for the passphrase, not claim there is no model.
   const sealed = Array.isArray(apiKeys[provider]) && (apiKeys[provider] as ApiKeyItem[]).some((k) => k.enabled !== false && isEncrypted(k.key));
