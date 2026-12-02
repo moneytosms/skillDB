@@ -72,6 +72,13 @@ describe('Jobs prefill from the bookmarklet', () => {
     expect(await listJobs()).toHaveLength(0);
   });
 
+  it('ignores a javascript: url and opens the form with an empty link', async () => {
+    renderAt(`/jobs?jd=${encodeURIComponent('Backend engineer at Acme Corp')}&url=${encodeURIComponent('javascript:alert(1)')}`);
+
+    await screen.findByPlaceholderText('Paste the posting text here');
+    expect((screen.getByRole('textbox', { name: /Link/ }) as HTMLInputElement).value).toBe('');
+  });
+
   it('does not open the form without a jd', async () => {
     renderAt('/jobs');
     expect(await screen.findByRole('heading', { name: 'Jobs' })).toBeTruthy();

@@ -29,6 +29,14 @@ describe('readPrefill', () => {
     });
   });
 
+  it('drops a url that is not http(s)', () => {
+    const jd = 'Backend%20engineer';
+    expect(readPrefill(`?jd=${jd}&url=javascript%3Aalert(1)`)).toEqual({ jd: 'Backend engineer' });
+    expect(readPrefill(`?jd=${jd}&url=data%3Atext%2Fhtml%2C%3Cb%3Ehi%3C%2Fb%3E`)).toEqual({ jd: 'Backend engineer' });
+    expect(readPrefill(`?jd=${jd}&url=not%20a%20url`)).toEqual({ jd: 'Backend engineer' });
+    expect(readPrefill(`?jd=${jd}&url=%2Fjobs%2F1`)).toEqual({ jd: 'Backend engineer' });
+  });
+
   it('truncates an oversize jd to JD_MAX', () => {
     const prefill = readPrefill(`?jd=${'x'.repeat(JD_MAX + 500)}`);
     expect(prefill?.jd).toHaveLength(JD_MAX);

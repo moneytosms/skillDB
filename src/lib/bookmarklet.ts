@@ -19,6 +19,18 @@ export function readPrefill(search: string): { jd: string; url?: string } | null
   const params = new URLSearchParams(search);
   const jd = (params.get('jd') ?? '').trim();
   if (!jd) return null;
-  const url = (params.get('url') ?? '').trim();
+  const url = httpUrl(params.get('url') ?? '');
   return url ? { jd: jd.slice(0, JD_MAX), url } : { jd: jd.slice(0, JD_MAX) };
+}
+
+/** The value when it is an absolute http(s) URL, otherwise undefined. */
+function httpUrl(raw: string): string | undefined {
+  const value = raw.trim();
+  if (!value) return undefined;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:' ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
