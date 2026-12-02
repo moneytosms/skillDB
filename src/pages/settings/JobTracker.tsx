@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useStore, type AppPreferences } from '../../store/useStore';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { db } from '../../lib/db';
+import { bookmarkletHref } from '../../lib/bookmarklet';
 import { DEFAULT_REMINDER_DAYS, DEFAULT_STAGES } from '../../lib/jobs/stages';
 import { moveJob } from '../../lib/jobs/jobs';
 import type { Stage } from '../../lib/jobs/types';
@@ -117,12 +118,31 @@ function ReminderDaysInput({ saved }: { saved: number }) {
   );
 }
 
+/** The bookmarklet link. React refuses javascript: URLs in props, so the href is set on the element. */
+function BookmarkletLink({ href }: { href: string }) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    ref.current?.setAttribute('href', href);
+  }, [href]);
+  return (
+    <a
+      ref={ref}
+      draggable
+      onClick={(e) => e.preventDefault()}
+      className="inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90"
+    >
+      Save to skillDB
+    </a>
+  );
+}
+
 export default function JobTracker() {
   const jobStages = useStore((s) => s.preferences.jobStages);
   const reminderDays = useStore((s) => s.preferences.reminderDays) ?? DEFAULT_REMINDER_DAYS;
   const jobsView = useStore((s) => s.preferences.jobsView) ?? 'board';
   const stages = jobStages?.length ? jobStages : DEFAULT_STAGES;
 
+  const bookmarklet = bookmarkletHref(window.location.origin);
   const [newLabel, setNewLabel] = useState('');
   const [deleting, setDeleting] = useState<{ stage: Stage; count: number; target: string } | null>(null);
   const [resetting, setResetting] = useState<{ count: number } | null>(null);
@@ -183,6 +203,15 @@ export default function JobTracker() {
   const resetMessage = resetting && resetting.count > 0
     ? `${jobCount(resetting.count)} in custom stages move to ${DEFAULT_STAGES[0].label}. Stage names and terminal settings go back to the defaults.`
     : 'Stage names and terminal settings go back to the defaults.';
+
+  const copyBookmarklet = async () => {
+    try {
+      await navigator.clipboard.writeText(bookmarklet);
+      toast.success('Bookmarklet copied');
+    } catch {
+      toast.error('Could not copy. Drag the button instead.');
+    }
+  };
 
   return (
     <>
@@ -257,6 +286,19 @@ export default function JobTracker() {
                 ))}
               </select>
             </SettingRow>
+          </div>
+        </section>
+
+        <section aria-labelledby="bookmarklet-h">
+          <h3 id="bookmarklet-h" className="font-medium mb-1">Save to skillDB bookmarklet</h3>
+          <p className="text-sm text-muted-foreground mb-3">
+            Drag to your bookmarks bar, then click it on any job posting after selecting the description. skillDB opens with the job form filled in.
+          </p>
+          <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex flex-wrap items-center gap-3">
+            <BookmarkletLink href={bookmarklet} />
+            <button type="button" onClick={copyBookmarklet} className={secondaryButton}>
+              Copy bookmarklet
+            </button>
           </div>
         </section>
       </div>

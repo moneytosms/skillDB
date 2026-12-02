@@ -24,20 +24,30 @@ const num = (s: string) =>
 const clean = (s: string) => s.trim() || undefined;
 
 /** Add or edit a job. Pasted description fills empty fields only. Mounted by the parent while open. */
-export function JobForm({ job, onClose }: { job?: Job; onClose: () => void }) {
-  const [jd, setJd] = useState(job?.jd ?? "");
-  const [company, setCompany] = useState(job?.company ?? "");
-  const [role, setRole] = useState(job?.role ?? "");
-  const [url, setUrl] = useState(job?.url ?? "");
-  const [location, setLocation] = useState(job?.location ?? "");
-  const [remote, setRemote] = useState<Remote | "">(job?.remote ?? "");
-  const [salaryMin, setSalaryMin] = useState(job?.salaryMin?.toString() ?? "");
-  const [salaryMax, setSalaryMax] = useState(job?.salaryMax?.toString() ?? "");
-  const [currency, setCurrency] = useState(job?.currency ?? "");
-  const [source, setSource] = useState(job?.source ?? "");
-  const [priority, setPriority] = useState(job?.priority?.toString() ?? "");
-  const [tags, setTags] = useState(job?.tags.join(", ") ?? "");
-  const [notes, setNotes] = useState(job?.notes ?? "");
+export function JobForm({
+  job,
+  initial,
+  onClose,
+}: {
+  job?: Job;
+  /** Starting values for a new job, such as fields from a bookmarklet. Ignored when editing. */
+  initial?: Partial<Job>;
+  onClose: () => void;
+}) {
+  const seed = job ?? initial;
+  const [jd, setJd] = useState(seed?.jd ?? "");
+  const [company, setCompany] = useState(seed?.company ?? "");
+  const [role, setRole] = useState(seed?.role ?? "");
+  const [url, setUrl] = useState(seed?.url ?? "");
+  const [location, setLocation] = useState(seed?.location ?? "");
+  const [remote, setRemote] = useState<Remote | "">(seed?.remote ?? "");
+  const [salaryMin, setSalaryMin] = useState(seed?.salaryMin?.toString() ?? "");
+  const [salaryMax, setSalaryMax] = useState(seed?.salaryMax?.toString() ?? "");
+  const [currency, setCurrency] = useState(seed?.currency ?? "");
+  const [source, setSource] = useState(seed?.source ?? "");
+  const [priority, setPriority] = useState(seed?.priority?.toString() ?? "");
+  const [tags, setTags] = useState(seed?.tags?.join(", ") ?? "");
+  const [notes, setNotes] = useState(seed?.notes ?? "");
   const [error, setError] = useState("");
   const [extractMsg, setExtractMsg] = useState("");
   const [saving, setSaving] = useState(false);
