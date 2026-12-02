@@ -235,11 +235,11 @@ export async function probeEndpoint(baseURL: string, key?: string, headers?: Rec
 }
 
 /** Test key: lists models with this key only (never user data). */
-export async function testKey(id: ProviderId, key: string, baseURL?: string): Promise<{ count: number; ms: number }> {
+export async function testKey(id: ProviderId, key: string, baseURL?: string): Promise<{ count: number; ms: number; models: string[] }> {
   const def: ProviderDef = PROVIDERS[id];
   const started = performance.now();
   const models = await probeEndpoint(baseURL || def.baseURL, key, key ? def.authHeaders?.(key) : undefined);
-  return { count: models.length, ms: Math.round(performance.now() - started) };
+  return { count: models.length, ms: Math.round(performance.now() - started), models };
 }
 
 const KEY_PREFIXES: [string, ProviderId | 'nvidia'][] = [

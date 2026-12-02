@@ -40,7 +40,7 @@ export function NeedsModel({ feature }: { feature: string }) {
         </Link>
       </div>
       <Link to="/settings/models" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground self-start">
-        Already have a key for another provider? Pick a model
+        Have a key for another provider? Choose a default model
       </Link>
     </div>
   );

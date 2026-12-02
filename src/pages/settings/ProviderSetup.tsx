@@ -7,10 +7,12 @@ import { localNetworkPermission, probeEndpoint, providerDef, type ProviderId } f
 
 const isLocal = (url: string) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(url);
 
-async function testConnection(baseURL: string, key: string): Promise<{ ok: boolean; text: string }> {
+type ConnectionResult = { ok: boolean; text: string; models?: string[] };
+
+async function testConnection(baseURL: string, key: string): Promise<ConnectionResult> {
   try {
     const models = await probeEndpoint(baseURL, key);
-    return { ok: true, text: `Connected. ${models.length} model${models.length === 1 ? '' : 's'} available.` };
+    return { ok: true, text: `Connected. ${models.length} model${models.length === 1 ? '' : 's'} available.`, models };
   } catch (err) {
     const kind = classifyError(err);
     if (kind === 'auth') return { ok: false, text: 'The server rejected the key.' };
@@ -30,14 +32,23 @@ export function ProviderSetup({ id }: { id: ProviderId }) {
   const def = providerDef(id);
   const baseURL = preferences.baseURLs?.[id] ?? def.baseURL;
   const [testing, setTesting] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [result, setResult] = useState<ConnectionResult | null>(null);
+  const [using, setUsing] = useState(false);
 
   const setBaseURL = (value: string) => updatePreferences({ baseURLs: { ...preferences.baseURLs, [id]: value } });
 
   const runTest = async () => {
     setTesting(true);
+    setUsing(false);
     setResult(await testConnection(baseURL, parseKeys(apiKeys[id])[0]?.key ?? ''));
     setTesting(false);
+  };
+
+  const firstModel = result?.ok ? result.models?.[0] : undefined;
+
+  const useModel = (model: string) => {
+    updatePreferences({ aiProvider: id, aiModel: model });
+    setUsing(true);
   };
 
   return (
@@ -83,7 +94,20 @@ export function ProviderSetup({ id }: { id: ProviderId }) {
             </button>
           </div>
           {result && (
-            <p role="status" className={`text-sm ${result.ok ? 'text-foreground' : 'text-destructive'}`}>{result.text}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="status" className={`text-sm ${result.ok ? 'text-foreground' : 'text-destructive'}`}>{result.text}</p>
+              {firstModel &&
+                (using ? (
+                  <span className="text-sm text-muted-foreground">Using {firstModel}</span>
+                ) : (
+                  <button
+                    onClick={() => useModel(firstModel)}
+                    className="bg-muted hover:bg-accent px-3 py-1.5 rounded-md text-sm font-medium"
+                  >
+                    Use this model
+                  </button>
+                ))}
+            </div>
           )}
         </div>
       )}

@@ -33,7 +33,7 @@ describe('AI locked state', () => {
       'Add a Groq key': '/settings/providers?open=groq',
       'Use OpenRouter free models': '/settings/providers?open=openrouter',
       'On-device (beta)': '/settings/on-device',
-      'Already have a key for another provider? Pick a model': '/settings/models',
+      'Have a key for another provider? Choose a default model': '/settings/models',
     };
     for (const [name, href] of Object.entries(expected)) {
       expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href);
