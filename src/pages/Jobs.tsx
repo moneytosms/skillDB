@@ -1,12 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { JobForm } from '../components/jobs/JobForm';
 import { JobsCalendar } from '../components/jobs/JobsCalendar';
 import { JobsTable } from '../components/jobs/JobsTable';
 import { JobSheet } from '../components/jobs/JobSheet';
 import { JobStats } from '../components/jobs/JobStats';
 import { KanbanBoard } from '../components/jobs/KanbanBoard';
+import { readPrefill } from '../lib/bookmarklet';
+import { extractJob } from '../lib/jobs/extract';
 import { useJobs } from '../lib/jobs/useJobs';
+import type { Job } from '../lib/jobs/types';
 import { useStore } from '../store/useStore';
 
 const VIEWS = { board: KanbanBoard, table: JobsTable, calendar: JobsCalendar, stats: JobStats } as const;
@@ -18,7 +22,34 @@ export default function Jobs() {
   const view = useStore((s) => s.preferences.jobsView) ?? 'board';
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [prefill, setPrefill] = useState<Partial<Job> | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const View = VIEWS[view];
+
+  // A bookmarklet opens /jobs?jd=...: prefill a new job, then drop the params from the URL.
+  useEffect(() => {
+    const found = readPrefill(searchParams.toString());
+    if (!found) return;
+    const extracted = extractJob(found.jd);
+    setPrefill({ ...extracted, jd: found.jd, url: found.url ?? extracted.url });
+    setAdding(true);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('jd');
+        next.delete('url');
+        return next;
+      },
+      { replace: true },
+    );
+    // Runs once on mount: the params are gone after this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const closeForm = () => {
+    setAdding(false);
+    setPrefill(null);
+  };
   const emptyBoard = view === 'board' && jobs.length === 0;
   return (
     <div className="p-4 sm:p-8 max-w-[1600px] mx-auto">
@@ -63,7 +94,7 @@ export default function Jobs() {
       ) : (
         <View jobs={jobs} onOpen={setOpenId} />
       )}
-      {adding && <JobForm onClose={() => setAdding(false)} />}
+      {adding && <JobForm initial={prefill ?? undefined} onClose={closeForm} />}
       <JobSheet jobId={openId} onClose={() => setOpenId(null)} />
     </div>
   );

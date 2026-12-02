@@ -5,6 +5,9 @@ import './index.css';
 import {cleanupLegacy, migrateV1} from './lib/migrateV1';
 import {useStore} from './store/useStore';
 import {initStorageGuard} from './lib/storageGuard';
+import {registerSW} from 'virtual:pwa-register';
+
+if (import.meta.env.PROD) registerSW({immediate: true});
 
 const root = createRoot(document.getElementById('root')!);
 root.render(

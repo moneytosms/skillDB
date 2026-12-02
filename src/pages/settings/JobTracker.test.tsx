@@ -1,6 +1,8 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
+import { bookmarkletHref } from '../../lib/bookmarklet';
 import JobTracker from './JobTracker';
 import { db } from '../../lib/db';
 import { createJob } from '../../lib/jobs/jobs';
@@ -62,5 +64,20 @@ describe('Settings > Job tracker', () => {
     await user.click(screen.getByRole('button', { name: `Delete ${last.label}` }));
     await waitFor(() => expect(useStore.getState().preferences.jobStages?.some((s) => s.id === last.id)).toBe(false));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers the save-to-skillDB bookmarklet and copies it', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    render(<JobTracker />);
+    const link = screen.getByRole('link', { name: 'Save to skillDB' });
+    const href = link.getAttribute('href') ?? '';
+    expect(href.startsWith('javascript:')).toBe(true);
+    expect(href).toBe(bookmarkletHref(window.location.origin));
+    await user.click(screen.getByRole('button', { name: 'Copy bookmarklet' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(href));
+    expect(toast.success).toHaveBeenCalledWith('Bookmarklet copied');
+    vi.unstubAllGlobals();
   });
 });
