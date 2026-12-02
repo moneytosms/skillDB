@@ -73,7 +73,7 @@ describe('Settings > On-device', () => {
     const bonsai = await findCard('Bonsai 1.7B (1-bit)');
     expect(within(bonsai).getByText('Ready')).toBeTruthy();
     expect(within(bonsai).getByText('291 MB')).toBeTruthy();
-    expect(within(bonsai).getByText('Chat: off', { exact: false })).toBeTruthy();
+    expect(within(bonsai).getByText('Coach chat: on')).toBeTruthy();
 
     const nano = await findCard('Gemini Nano (Chrome)');
     expect(within(nano).getByText('Managed by Chrome')).toBeTruthy();
