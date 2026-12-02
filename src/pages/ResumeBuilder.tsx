@@ -15,11 +15,20 @@ import { findTemplate } from '../lib/render/templates';
 const PowerEditor = lazy(() => import('../components/render/PowerEditor'));
 import { jsonToLatex } from '../lib/latexGenerator';
 import { toast } from 'sonner';
+import { getJob, updateJob } from '../lib/jobs/jobs';
+import type { Job } from '../lib/jobs/types';
+import { preselectProfile } from '../lib/jobs/preselect';
+import { profileToResume } from '../lib/profile';
+
+type RouteState = { jobDescription?: string; jobId?: string; resumeId?: string } | null;
 
 export default function ResumeBuilder() {
   const { profile, saveResume, recordPdf, setResumeOptions } = useStore();
   const location = useLocation();
-  const [jobDesc, setJobDesc] = useState<string>(() => (location.state as { jobDescription?: string } | null)?.jobDescription ?? ''); // from the omnibox
+  const routeState = location.state as RouteState;
+  const [jobDesc, setJobDesc] = useState<string>(() => routeState?.jobDescription ?? ''); // from the omnibox or a job card
+  const jobId = routeState?.jobId;
+  const [job, setJob] = useState<Job | null>(null);
   const [customInstructions, setCustomInstructions] = useState('');
   const { run, stop, running: isGenerating } = useAI();
   const hasModel = useHasModel('tailor');
@@ -47,6 +56,49 @@ export default function ResumeBuilder() {
 
   // also grab resumes from store
   const { resumes, deleteResume } = useStore();
+
+  // Job card hand-off: load the job, prefill its JD when nothing was passed in.
+  useEffect(() => {
+    if (!jobId) return;
+    let live = true;
+    getJob(jobId).then((j) => {
+      if (!live || !j) return;
+      setJob(j);
+      setJobDesc((prev) => prev || j.jd || '');
+    });
+    return () => {
+      live = false;
+    };
+  }, [jobId]);
+
+  // Open a saved tailored resume from a job card.
+  const openResumeId = routeState?.resumeId;
+  useEffect(() => {
+    if (!openResumeId) return;
+    const r = resumes.find((x) => x.id === openResumeId);
+    if (!r) return;
+    setGeneratedMd(r.content);
+    setCurrentResumeId(r.id);
+    setOptions(r.options ?? DEFAULT_OPTIONS);
+    setCustomSource(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open once on mount
+  }, [openResumeId]);
+
+  const linkToJob = async (resumeId: string) => {
+    if (!jobId) return;
+    await updateJob(jobId, { resumeId });
+    toast.success(job ? `Linked to ${job.company}` : 'Resume linked to job');
+  };
+
+  // Zero-AI path: rank the vault against the JD and save it as a resume.
+  const handleBuildWithoutAI = async () => {
+    if (!jobDesc.trim()) return;
+    const content = JSON.stringify(profileToResume(preselectProfile(jobDesc, profile)), null, 2);
+    setGeneratedMd(content);
+    const id = saveResume({ jobDescription: jobDesc, content, jobId });
+    setCurrentResumeId(id);
+    await linkToJob(id);
+  };
 
   const handleGenerate = async () => {
     if (!jobDesc.trim()) {
@@ -77,8 +129,10 @@ export default function ResumeBuilder() {
       const id = saveResume({
         jobDescription: fullPromptContext,
         content: jsonStr,
+        jobId,
       });
       setCurrentResumeId(id);
+      await linkToJob(id);
     } catch (err: any) {
       setError(aiErrorMessage(err));
     }
@@ -364,6 +418,7 @@ export default function ResumeBuilder() {
           Resume Builder <Sparkles size={24} className="text-muted-foreground" />
         </h1>
         <p className="text-muted-foreground">Paste a job description below. We'll contextualize your profile vault into a targeted, ATS-friendly JSON format rendered as a clean template.</p>
+        {job && <p className="text-sm text-muted-foreground mt-2">Tailoring for {job.company} - {job.role}</p>}
       </header>
 
       {error && (
@@ -414,6 +469,14 @@ export default function ResumeBuilder() {
           className="bg-transparent text-muted-foreground px-6 py-3 rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
         >
           Clear
+        </button>
+        <button
+          type="button"
+          onClick={handleBuildWithoutAI}
+          disabled={!jobDesc.trim()}
+          className="bg-secondary text-secondary-foreground border border-border px-6 py-3 rounded-xl hover:bg-accent disabled:cursor-not-allowed disabled:text-muted-foreground transition-colors text-sm font-semibold"
+        >
+          Build without AI
         </button>
         {hasModel && <TaskModelSelector task="tailor" className="max-w-64" />}
         {hasModel && (
