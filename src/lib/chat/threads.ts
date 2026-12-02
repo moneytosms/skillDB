@@ -1,6 +1,7 @@
 import type { UIMessage } from 'ai';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db';
+import type { CoachSettings } from './coachMode';
 
 /** One Coach conversation. Messages live inline: threads are small and always loaded whole. */
 export type Thread = {
@@ -16,6 +17,8 @@ export type Thread = {
   summary?: string;
   /** Job this thread prepares for (job-specific prep, mock interview). */
   jobId?: string;
+  /** Coach session settings (intensity, style, focus, project). Undefined for older threads. */
+  settings?: CoachSettings;
   createdAt: string;
   updatedAt: string;
 };
