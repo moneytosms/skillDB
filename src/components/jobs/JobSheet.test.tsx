@@ -1,0 +1,96 @@
+import "fake-indexeddb/auto";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { db } from "../../lib/db";
+import { createJob, listEvents } from "../../lib/jobs/jobs";
+import { eventText, JobSheet } from "./JobSheet";
+
+beforeAll(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+beforeEach(async () => {
+  await db.jobs.clear();
+  await db.jobEvents.clear();
+});
+
+afterEach(cleanup);
+
+const label = (id: string) => id.toUpperCase();
+
+describe("eventText", () => {
+  it("names stage moves and manual entries", () => {
+    expect(
+      eventText(
+        {
+          id: "1",
+          jobId: "j",
+          at: "",
+          type: "stage",
+          from: "applied",
+          to: "screen",
+        },
+        label,
+      ),
+    ).toBe("Moved APPLIED to SCREEN");
+    expect(
+      eventText(
+        { id: "2", jobId: "j", at: "", type: "stage", to: "applied" },
+        label,
+      ),
+    ).toBe("Added to APPLIED");
+    expect(
+      eventText(
+        { id: "3", jobId: "j", at: "", type: "note", text: "Called back" },
+        label,
+      ),
+    ).toBe("Called back");
+    expect(
+      eventText({ id: "4", jobId: "j", at: "", type: "offer" }, label),
+    ).toBe("Offer");
+  });
+});
+
+describe("JobSheet", () => {
+  it("shows the job and adds a timeline note", async () => {
+    const user = userEvent.setup();
+    const job = await createJob({ company: "Acme", role: "Engineer" });
+    render(<JobSheet jobId={job.id} onClose={() => {}} />);
+    expect(await screen.findByText("Acme")).toBeTruthy();
+    await user.type(
+      screen.getByRole("textbox", { name: "Add note" }),
+      "Recruiter replied{Enter}",
+    );
+    await waitFor(async () => {
+      const texts = (await listEvents(job.id)).map((e) => e.text);
+      expect(texts).toContain("Recruiter replied");
+    });
+    expect(await screen.findByText("Recruiter replied")).toBeTruthy();
+  });
+
+  it("renders nothing without a job", () => {
+    const { container } = render(<JobSheet jobId={null} onClose={() => {}} />);
+    expect(container.innerHTML).toBe("");
+  });
+});
