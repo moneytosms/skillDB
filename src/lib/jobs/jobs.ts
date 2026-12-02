@@ -5,7 +5,9 @@ import type { Job, JobEvent, StageId } from './types';
 
 export type NewJob = Partial<Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'order'>> & { company: string; role: string };
 
-const now = () => new Date().toISOString();
+// Strictly increasing so events written in one tick still sort in write order.
+let lastAt = 0;
+const now = () => new Date((lastAt = Math.max(Date.now(), lastAt + 1))).toISOString();
 
 async function nextOrder(stage: StageId): Promise<number> {
   const col = await db.jobs.where('stage').equals(stage).toArray();
