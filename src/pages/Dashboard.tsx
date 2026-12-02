@@ -4,6 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Omnibox } from '../components/omnibox/Omnibox';
 import { getSetting } from '../lib/storageGuard';
 import { User, Briefcase, GraduationCap, Code, PenTool, ExternalLink } from 'lucide-react';
+import { useAllJobEvents, useJobs } from '../lib/jobs/useJobs';
+import { getReminderDays, getStages } from '../lib/jobs/stages';
+import { todayRows } from '../lib/jobs/stats';
 
 export default function Dashboard() {
   const { profile, resumes, preferences } = useStore();
@@ -11,6 +14,12 @@ export default function Dashboard() {
   const greetName = preferences.displayName || personalInfo.name;
   const navigate = useNavigate();
   const isEmpty = !personalInfo.name && experience.length + projects.length + education.length + skills.length === 0;
+  const jobs = useJobs();
+  const events = useAllJobEvents();
+  const todayItems = todayRows(jobs, events, {
+    terminal: getStages().filter((s) => s.terminal).map((s) => s.id),
+    reminderDays: getReminderDays(),
+  });
 
   // First run: an empty vault that never finished or skipped setup goes to the guided setup.
   useEffect(() => {
@@ -49,6 +58,24 @@ export default function Dashboard() {
           <Link to="/history" className="text-sm text-primary hover:text-primary/80 hover:underline mt-4">View History &rarr;</Link>
         </div>
       </div>
+
+      {todayItems.length > 0 && (
+        <section className="bg-card border border-border p-8 rounded-xl shadow-sm mb-10">
+          <h2 className="text-xl font-semibold mb-4">Today</h2>
+          <ul className="divide-y divide-border">
+            {todayItems.map(({ job, reason }) => (
+              <li key={job.id}>
+                <Link to="/jobs" className="flex items-center justify-between gap-4 py-3 text-sm hover:text-primary transition-colors">
+                  <span className="truncate">
+                    {job.company} <span className="text-muted-foreground">{job.role}</span>
+                  </span>
+                  <span className="text-muted-foreground whitespace-nowrap">{reason}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="bg-card border border-border p-8 rounded-xl shadow-sm">
         <h2 className="text-xl font-semibold mb-4">Quick Generator</h2>
