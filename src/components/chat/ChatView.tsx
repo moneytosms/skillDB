@@ -13,6 +13,7 @@ import { buildExportPrompt, buildSystemPrompt, buildTranscript, DEFAULT_SETTINGS
 import { getJob } from '../../lib/jobs/jobs';
 import type { Job } from '../../lib/jobs/types';
 import { ATTACHMENT_PREFIX, attachmentPart, attachmentText, parseAttachment } from '../../lib/chat/attachments';
+import { stripThink } from '../../lib/chat/stripThink';
 import { ChatMessage } from './ChatMessage';
 import { CoachSettingsBar } from './CoachSettingsBar';
 import { ExportPromptDialog } from './ExportPromptDialog';
@@ -108,6 +109,7 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
           instructions: instructionsRef.current,
           tools: coachTools,
         }),
+        sendReasoning: false,
       }) as unknown as ChatTransport<CoachUIMessage>;
     return {
       sendMessages: (opts) => direct().sendMessages(opts),
@@ -139,7 +141,11 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
           const project = settings.projectId ? profile.projects.find((p) => p.id === settings.projectId) : undefined;
           changes.title = project ? `Defend: ${project.name}` : 'Defend my project';
         } else if (firstUser) {
-          const title = messageText(firstUser).trim().slice(0, 60);
+          const title = firstUser.parts
+            .flatMap((p) => (p.type === 'text' && !parseAttachment(p.text) ? [p.text] : []))
+            .join(' ')
+            .trim()
+            .slice(0, 60);
           if (title) changes.title = title;
         }
       }
@@ -231,7 +237,7 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
     .filter((m): m is CoachUIMessage & { role: 'user' | 'assistant' } => m.role === 'user' || m.role === 'assistant')
     .map((m) => ({
       role: m.role,
-      text: m.parts.map((p) => (p.type === 'text' && !parseAttachment(p.text) ? p.text : '')).join(''),
+      text: m.parts.map((p) => (p.type === 'text' && !parseAttachment(p.text) ? (m.role === 'assistant' ? stripThink(p.text) : p.text) : '')).join(''),
     }));
   const exportFilename = thread.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'coach';
 
