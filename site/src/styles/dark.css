@@ -1,0 +1,20 @@
+/* Shared with the landing page: anodized matte black, bone text, one etched accent. */
+:root {
+  color-scheme: dark;
+  --black: #0e0e0f;
+  --anodized: #1a1a1c;
+  --hair: #2a2a2d;
+  --bone: #e8e6e1;
+  --dim: #9a9892;
+  --etch: #ff5b3a;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --sans: "Geist Variable", system-ui, sans-serif;
+}
+html { scroll-behavior: smooth; background: var(--black); }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--black); color: var(--bone); font: 400 1.0625rem/1.6 var(--sans); }
+a { color: inherit; }
+code { font-family: var(--mono); font-size: 0.9em; color: var(--bone); background: var(--anodized); padding: 0.1em 0.35em; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--bone); outline-offset: 3px; }
+.mono { font-family: var(--mono); }

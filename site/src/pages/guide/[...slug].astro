@@ -1,7 +1,13 @@
 ---
 import { getCollection, render, type CollectionEntry } from "astro:content";
-import Base from "../../layouts/Base.astro";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/500.css";
+import "@fontsource-variable/geist";
+import "../../styles/dark.css";
+import Landing from "../../layouts/Landing.astro";
 import { blob, cfg } from "../../lib/source";
+import { features } from "../../lib/features";
 
 export async function getStaticPaths() {
   const docs = await getCollection("guide");
@@ -22,7 +28,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const all = await getCollection("guide");
 const titleOf = (e: CollectionEntry<"guide">) =>
-  (e.body?.match(/^#\s+(.+)$/m)?.[1] ?? e.id).replace(/[`*]/g, "").trim();
+  (e.body?.match(/^#\s+(.+)$/m)?.[1] ?? (e.id === "readme" ? `About ${cfg.name}` : e.id)).replace(/[`*]/g, "").trim();
 const title = titleOf(entry);
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 
@@ -40,19 +46,30 @@ const byId = new Map(all.map((e) => [e.id, e]));
 const href = (id: string) => `${base}/guide/${id === "index" ? "" : id}`;
 
 const sourcePath = entry.filePath?.replace(/^\.\.\//, "") ?? "";
+const showFeatures = entry.id === "index" || entry.id === "readme";
 ---
 
-<Base title={`${title}, ${cfg.name} guide`} description={`${cfg.name} documentation: ${title}.`} active="guide">
-  <link rel="stylesheet" href={`${base}/pagefind/pagefind-ui.css`} />
+<Landing title={`${title}, ${cfg.name} guide`} description={`${cfg.name} documentation: ${title}.`}>
+  <link slot="head" rel="stylesheet" href={`${base}/pagefind/pagefind-ui.css`} />
+  <header class="bar">
+    <a class="bar__brand" href={`${base}/`}>skill<b>DB</b></a>
+    <span class="bar__sep mono">guide</span>
+    <nav class="bar__links mono" aria-label="Site">
+      <a href={`${base}/`}>Overview</a>
+      <a href={cfg.repoUrl}>Source</a>
+      <a class="bar__open" href="https://skill-db.vercel.app">Open the app</a>
+    </nav>
+  </header>
+
   <div class="guide">
     <aside class="guide__nav" aria-label="Guide sections">
       <div id="search" class="guide__search"></div>
       <noscript><p>Search needs JavaScript. All documents are available below.</p></noscript>
       <details class="guide__menu" open>
-        <summary>All documents</summary>
+        <summary class="mono">All documents</summary>
         {groups.map((g) => (
           <div class="group">
-            <p class="group__name">{g.name}</p>
+            <p class="group__name mono">{g.name}</p>
             <ul>
               {g.ids.map((id) => (
                 <li><a href={href(id)} aria-current={id === entry.id ? "page" : undefined}>{titleOf(byId.get(id)!)}</a></li>
@@ -64,15 +81,29 @@ const sourcePath = entry.filePath?.replace(/^\.\.\//, "") ?? "";
     </aside>
 
     <article class="prose" data-pagefind-body>
+      {showFeatures && (
+        <section class="features" aria-labelledby="features-h">
+          <p class="mono kicker">What is in it</p>
+          <h2 id="features-h">Everything skillDB does</h2>
+          <div class="features__grid">
+            {features.map((f) => (
+              <div class="feat">
+                <h3>{f.title}</h3>
+                <ul>{f.items.map((i) => <li>{i}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <Content />
-      <p class="prose__source">
+      <p class="prose__source mono">
         This page is <a href={blob(sourcePath)}>{sourcePath}</a> in the repository, rendered as written.
       </p>
     </article>
 
     {toc.length > 2 && (
       <nav class="guide__toc" aria-label="On this page">
-        <p class="group__name">On this page</p>
+        <p class="group__name mono">On this page</p>
         <ul>
           {toc.map((h) => (
             <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>
@@ -94,95 +125,81 @@ const sourcePath = entry.filePath?.replace(/^\.\.\//, "") ?? "";
     const menu = document.querySelector(".guide__menu");
     if (matchMedia("(max-width: 959px)").matches) menu.open = false;
   </script>
-</Base>
+</Landing>
 
 <style>
-  .guide {
-    display: grid;
-    gap: 2rem;
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 2rem var(--gutter) 0;
-  }
+  .bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 14px; padding: 12px clamp(20px, 5vw, 48px); background: var(--black); border-bottom: 1px solid var(--hair); }
+  .bar__brand { font: 500 1rem var(--mono); text-decoration: none; letter-spacing: -0.02em; }
+  .bar__brand b { font-weight: 500; color: var(--dim); }
+  .bar__sep { font-size: 0.75rem; color: var(--etch); text-transform: uppercase; letter-spacing: 0.08em; }
+  .bar__links { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 0.8125rem; font-weight: 500; }
+  .bar__links a { text-decoration: none; color: var(--dim); min-height: 32px; display: inline-flex; align-items: center; }
+  .bar__links a:hover { color: var(--bone); }
+  .bar__links .bar__open { background: var(--bone); color: var(--black); padding: 8px 14px; border-radius: 8px; }
+  .bar__links .bar__open:hover { background: #fff; color: var(--black); }
+  @media (max-width: 520px) { .bar__links a:not(.bar__open) { display: none; } }
+
+  .guide { display: grid; gap: 2rem; max-width: 1360px; margin: 0 auto; padding: 2.5rem clamp(20px, 5vw, 48px) 5rem; }
+  @media (min-width: 960px) { .guide { grid-template-columns: 260px minmax(0, 1fr); gap: 3.5rem; } }
+  @media (min-width: 1240px) { .guide { grid-template-columns: 260px minmax(0, 1fr) 220px; } }
+  .guide__nav, .guide__toc { font-size: 0.875rem; }
   @media (min-width: 960px) {
-    .guide { grid-template-columns: 260px minmax(0, 1fr); gap: 3rem; }
-  }
-  @media (min-width: 1240px) {
-    .guide { grid-template-columns: 260px minmax(0, 1fr) 220px; }
-  }
-  .guide__nav, .guide__toc { font-size: 0.9rem; }
-  @media (min-width: 960px) {
-    .guide__nav, .guide__toc {
-      position: sticky;
-      top: 76px;
-      align-self: start;
-      max-height: calc(100svh - 96px);
-      overflow-y: auto;
-      padding-bottom: 2rem;
-    }
+    .guide__nav, .guide__toc { position: sticky; top: 84px; align-self: start; max-height: calc(100svh - 104px); overflow-y: auto; padding-bottom: 2rem; }
   }
   .guide__toc { display: none; }
   @media (min-width: 1240px) { .guide__toc { display: block; } }
   .guide__search { margin-bottom: 1rem; }
-  .guide__menu summary { cursor: pointer; font-weight: 500; padding: 0.4rem 0; min-height: 44px; }
+  .guide__menu summary { cursor: pointer; font-weight: 500; padding: 0.4rem 0; min-height: 44px; color: var(--dim); }
   @media (min-width: 960px) { .guide__menu summary { display: none; } }
-  .group { margin-top: 1.1rem; }
-  .group__name { font-weight: 700; font-size: 0.82rem; color: var(--foreground); margin-bottom: 0.35rem; }
-  .group ul, .guide__toc ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.1rem; }
-  .group a, .guide__toc a {
-    display: block;
-    padding: 0.28rem 0.6rem;
-    border-radius: 8px;
-    color: var(--muted-foreground);
-    text-decoration: none;
-    line-height: 1.35;
-  }
-  .group a:hover, .guide__toc a:hover { color: var(--foreground); background: var(--muted); }
-  .group a[aria-current="page"] { color: var(--primary); background: var(--primary-soft); font-weight: 500; }
-  .guide__toc .d3 a { padding-left: 1.3rem; font-size: 0.85rem; }
+  .group { margin-top: 1.25rem; }
+  .group__name { font-weight: 500; font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); margin: 0 0 0.4rem; }
+  .group ul, .guide__toc ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .group a, .guide__toc a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--dim); text-decoration: none; line-height: 1.35; border: 1px solid transparent; }
+  .group a:hover, .guide__toc a:hover { color: var(--bone); background: var(--anodized); }
+  .group a[aria-current="page"] { color: var(--bone); background: var(--anodized); border-color: var(--hair); box-shadow: inset 2px 0 0 var(--etch); }
+  .guide__toc .d3 a { padding-left: 1.3rem; font-size: 0.8125rem; }
 
+  /* feature lists */
+  .features { margin: 0 0 3.5rem; padding-bottom: 3rem; border-bottom: 1px solid var(--hair); }
+  .kicker { margin: 0 0 12px; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  .features h2 { margin: 0 0 1.75rem; font: 400 clamp(2rem, 4vw, 3rem)/1.05 var(--serif); letter-spacing: -0.02em; }
+  .features__grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .feat { padding: 16px 18px; background: var(--anodized); border: 1px solid var(--hair); border-radius: 10px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
+  .features .feat h3 { margin: 0 0 10px; font: 500 0.75rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--etch); }
+  .feat ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 0.9375rem; line-height: 1.45; color: #cfcdc7; }
+  .feat li { padding-left: 14px; position: relative; margin: 0; }
+  .feat li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 5px; height: 1px; background: var(--dim); }
+
+  /* markdown */
   .prose { min-width: 0; max-width: 76ch; }
-  .prose :global(h1) { font-size: var(--step-4); margin-bottom: 1.5rem; }
-  .prose :global(h2) { font-size: var(--step-2); margin: 2.8rem 0 1rem; scroll-margin-top: 80px; }
-  .prose :global(h3) { font-size: var(--step-1); margin: 2rem 0 0.75rem; scroll-margin-top: 80px; }
-  .prose :global(h4) { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; }
+  .prose :global(h1) { font: 400 clamp(2.4rem, 5vw, 4rem)/1 var(--serif); letter-spacing: -0.025em; margin: 0 0 1.5rem; }
+  .prose :global(h2) { font: 400 clamp(1.7rem, 3vw, 2.3rem)/1.1 var(--serif); letter-spacing: -0.02em; margin: 3rem 0 1rem; scroll-margin-top: 90px; }
+  .prose :global(h3) { font: 500 1.0625rem var(--sans); margin: 2rem 0 0.75rem; scroll-margin-top: 90px; }
+  .prose :global(h4) { font: 500 0.9375rem var(--sans); margin: 1.5rem 0 0.5rem; }
   .prose :global(p), .prose :global(ul), .prose :global(ol), .prose :global(blockquote), .prose :global(pre), .prose :global(table) { margin: 0 0 1.1rem; }
+  .prose :global(p), .prose :global(li) { color: #cfcdc7; }
   .prose :global(li + li) { margin-top: 0.3rem; }
-  .prose :global(blockquote) {
-    border-left: 1px solid var(--primary);
-    padding: 0.2rem 0 0.2rem 1.1rem;
-    color: var(--muted-foreground);
-  }
-  .prose :global(table) {
-    display: block;
-    overflow-x: auto;
-    border-collapse: collapse;
-    font-size: 0.92rem;
-  }
-  .prose :global(th), .prose :global(td) {
-    border-bottom: 1px solid var(--border);
-    padding: 0.55rem 0.8rem;
-    text-align: left;
-    vertical-align: top;
-  }
-  .prose :global(th) { font-weight: 700; background: var(--muted); }
-  .prose :global(hr) { border: 0; border-top: 1px solid var(--border); margin: 2.5rem 0; }
-  .prose :global(img) { border-radius: var(--radius); border: 1px solid var(--border); }
-  .prose__source {
-    margin-top: 3.5rem !important;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--border);
-    font-size: 0.88rem;
-    color: var(--muted-foreground);
-  }
+  .prose :global(li::marker) { color: var(--dim); }
+  .prose :global(strong) { color: var(--bone); font-weight: 500; }
+  .prose :global(a) { text-underline-offset: 4px; text-decoration-color: var(--hair); }
+  .prose :global(a:hover) { text-decoration-color: var(--bone); }
+  .prose :global(pre) { overflow-x: auto; padding: 14px 16px; background: var(--anodized); border: 1px solid var(--hair); border-radius: 10px; font: 400 0.8125rem/1.6 var(--mono); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
+  .prose :global(pre code) { background: none; padding: 0; }
+  .prose :global(blockquote) { border-left: 2px solid var(--etch); padding: 0.2rem 0 0.2rem 1.1rem; color: var(--dim); }
+  .prose :global(table) { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.9rem; }
+  .prose :global(th), .prose :global(td) { border-bottom: 1px solid var(--hair); padding: 0.55rem 0.8rem; text-align: left; vertical-align: top; }
+  .prose :global(th) { font: 500 0.75rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); background: var(--anodized); }
+  .prose :global(hr) { border: 0; border-top: 1px solid var(--hair); margin: 2.5rem 0; }
+  .prose :global(img) { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--hair); }
+  .prose__source { margin-top: 3.5rem !important; padding-top: 1.25rem; border-top: 1px solid var(--hair); font-size: 0.75rem; color: var(--dim); }
   :global(.pagefind-ui) {
-    --pagefind-ui-primary: var(--primary);
-    --pagefind-ui-text: var(--foreground);
-    --pagefind-ui-background: var(--card);
-    --pagefind-ui-border: var(--border);
-    --pagefind-ui-tag: var(--muted);
-    --pagefind-ui-border-radius: 10px;
-    --pagefind-ui-font: var(--font-sans);
+    --pagefind-ui-primary: var(--etch);
+    --pagefind-ui-text: var(--bone);
+    --pagefind-ui-background: var(--anodized);
+    --pagefind-ui-border: var(--hair);
+    --pagefind-ui-tag: var(--hair);
+    --pagefind-ui-border-radius: 8px;
+    --pagefind-ui-font: var(--sans);
     --pagefind-ui-scale: 0.8;
   }
 </style>
