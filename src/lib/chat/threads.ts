@@ -14,6 +14,8 @@ export type Thread = {
   messages: UIMessage[];
   /** Mock interview session summary (markdown), saved when a session ends. */
   summary?: string;
+  /** Job this thread prepares for (job-specific prep, mock interview). */
+  jobId?: string;
   createdAt: string;
   updatedAt: string;
 };

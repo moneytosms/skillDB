@@ -33,6 +33,8 @@
     "@openrouter/ai-sdk-provider": "3.1.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/react-virtual": "^3.14.31",
     "@vitejs/plugin-react": "^6.3.0",
     "ai": "7.0.187",
     "class-variance-authority": "0.7.1",

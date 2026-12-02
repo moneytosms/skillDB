@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
+import type { Stage } from '../lib/jobs/types';
 import {
   db,
   deletePdf,
@@ -132,6 +133,9 @@ export type AppPreferences = {
   displayName: string;
   pageSize: 'A4' | 'Letter';
   dateFormat: 'MMM yyyy' | 'MM/yyyy' | 'yyyy-MM';
+  jobStages?: Stage[]; // Settings > Job tracker; default DEFAULT_STAGES (src/lib/jobs/stages.ts)
+  reminderDays?: number; // stale badge threshold, default 7
+  jobsView?: 'board' | 'table' | 'calendar' | 'stats';
   prompts?: Partial<Record<string, string>>; // user overrides keyed by PromptId (src/lib/ai/prompts.ts)
 };
 
@@ -151,6 +155,7 @@ export type GeneratedResume = {
   createdAt: string;
   template?: string;
   options?: RenderOptions;
+  jobId?: string; // Job this resume was tailored for
 };
 
 export type ProfileBackup = {
