@@ -12,6 +12,7 @@ import type {
 } from '../store/useStore';
 import { isEncrypted, sealKey, type VaultMeta } from './vault';
 import type { Job, JobEvent } from './jobs/types';
+import type { CoverLetter } from './coverLetter/types';
 import type { Thread } from './chat/threads';
 
 export { PROVIDER_IDS, type ProviderId };
@@ -42,6 +43,7 @@ export class SkillDB extends Dexie {
   threads!: Table<Thread, string>;
   jobs!: Table<Job, string>;
   jobEvents!: Table<JobEvent, string>;
+  coverLetters!: Table<CoverLetter, string>;
 
   constructor() {
     super('skilldb');
@@ -62,6 +64,9 @@ export class SkillDB extends Dexie {
       resumes: 'id, createdAt, jobId',
       jobs: 'id, stage, updatedAt, company',
       jobEvents: 'id, jobId, at',
+    });
+    this.version(5).stores({
+      coverLetters: 'id, jobId, updatedAt',
     });
   }
 }
