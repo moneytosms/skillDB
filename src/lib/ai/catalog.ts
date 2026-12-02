@@ -38,6 +38,7 @@ async function probeLive(): Promise<Partial<Record<ProviderId, string[]>>> {
   const inUse = new Set([preferences.aiProvider, ...Object.values(preferences.routes ?? {}).flatMap((r) => r?.models.map((m) => m.provider) ?? [])]);
   const entries = await Promise.all(
     PROVIDER_IDS.map(async (id) => {
+      if (id === 'ondevice') return null; // runs in the browser: there is no endpoint to list
       const def = providerDef(id);
       const key = parseKeys(apiKeys[id])[0]?.key ?? '';
       const baseURL = preferences.baseURLs?.[id] || def.baseURL;

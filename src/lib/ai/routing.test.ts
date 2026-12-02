@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PREFERENCES, emptyApiKeys, type AppPreferences } from '../../store/useStore';
 import type { CatalogModel } from './modelsDev';
 import { cheapestStructured, isUsable, resolveRoute, runWithFallback } from './routing';
+import { isTaskEnabled } from '../ondevice/models';
+
+vi.mock('../ondevice/models', async (orig) => ({ ...(await orig<typeof import('../ondevice/models')>()), isTaskEnabled: vi.fn(() => false) }));
 
 const catalog: CatalogModel[] = [
   { provider: 'openai', id: 'big', name: 'Big', structured: true, costIn: 5, costOut: 15 },
@@ -32,6 +35,23 @@ describe('resolveRoute', () => {
   it('an emptied route falls back to the default but keeps temperature', () => {
     const r = resolveRoute('chat', { ...prefs, routes: { chat: { models: [], temperature: 1 } } }, keys, catalog);
     expect(r).toEqual({ models: [{ provider: 'openai', model: 'big' }], temperature: 1 });
+  });
+
+  it('drops an on-device model whose eval has not passed for the task', () => {
+    const route = { models: [{ provider: 'ondevice' as const, model: 'bonsai-1.7b' }, { provider: 'openai' as const, model: 'big' }] };
+    expect(resolveRoute('chat', { ...prefs, routes: { chat: route } }, keys, catalog).models).toEqual([{ provider: 'openai', model: 'big' }]);
+  });
+
+  it('keeps an on-device model whose eval passed for the task', () => {
+    vi.mocked(isTaskEnabled).mockImplementation((id, task) => id === 'bonsai-1.7b' && task === 'chat');
+    const route = { models: [{ provider: 'ondevice' as const, model: 'bonsai-1.7b' }] };
+    expect(resolveRoute('chat', { ...prefs, routes: { chat: route } }, keys, catalog).models).toEqual(route.models);
+    vi.mocked(isTaskEnabled).mockReturnValue(false);
+  });
+
+  it('an on-device default that is not enabled leaves the route empty', () => {
+    const r = resolveRoute('rewrite', { ...prefs, aiProvider: 'ondevice', aiModel: 'bonsai-1.7b' }, keys, catalog);
+    expect(r.models).toEqual([]);
   });
 });
 

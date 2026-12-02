@@ -4,8 +4,9 @@ import { ChevronsUpDown, KeyRound, Star } from 'lucide-react';
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/src/components/ui/command';
 import { useStore } from '@/src/store/useStore';
 import { allModels, useCatalog, type CatalogModel } from '@/src/lib/ai/catalog';
-import { isUsable, refKey, resolveRoute, TASK_LABELS, type ModelRef, type Task } from '@/src/lib/ai/routing';
+import { isUsable, refKey, resolveRoute, TASK_LABELS, TASKS, type ModelRef, type Task } from '@/src/lib/ai/routing';
 import { PROVIDER_IDS, PROVIDERS, type ProviderId } from '@/src/lib/ai/providers';
+import { isTaskEnabled, ONDEVICE_MODELS, onDeviceModel } from '@/src/lib/ondevice/models';
 import { cn } from '@/src/lib/utils';
 
 const FAST: ProviderId[] = ['groq', 'cerebras'];
@@ -31,7 +32,7 @@ const fromKey = (key: string): ModelRef => {
 
 export function modelLabel(ref: ModelRef, models: CatalogModel[] = allModels()): string {
   const m = models.find((x) => x.provider === ref.provider && x.id === ref.model);
-  return `${PROVIDERS[ref.provider]?.name ?? ref.provider} · ${m?.name ?? (ref.model || 'no model')}`;
+  return `${PROVIDERS[ref.provider]?.name ?? ref.provider} · ${m?.name ?? onDeviceModel(ref.model)?.label ?? (ref.model || 'no model')}`;
 }
 
 type DialogProps = {
@@ -40,9 +41,10 @@ type DialogProps = {
   value?: ModelRef;
   onSelect: (ref: ModelRef) => void;
   title?: string;
+  task?: Task;
 };
 
-export function ModelPickerDialog({ open, onOpenChange, value, onSelect, title = 'Choose a model' }: DialogProps) {
+export function ModelPickerDialog({ open, onOpenChange, value, onSelect, title = 'Choose a model', task }: DialogProps) {
   const navigate = useNavigate();
   const { apiKeys, preferences, updatePreferences } = useStore();
   const catalog = useCatalog();
@@ -60,6 +62,7 @@ export function ModelPickerDialog({ open, onOpenChange, value, onSelect, title =
   const recent = (preferences.recentModels ?? []).filter((k) => !favorites.includes(k));
   const byKey = new Map(models.map((m) => [refKey({ provider: m.provider, model: m.id }), m]));
   const usable = (p: ProviderId) => isUsable(p, apiKeys, preferences);
+  const onDeviceEnabled = (id: string) => (task ? isTaskEnabled(id, task) : TASKS.some((t) => isTaskEnabled(id, t)));
 
   const pick = (ref: ModelRef) => {
     const key = refKey(ref);
@@ -122,7 +125,7 @@ export function ModelPickerDialog({ open, onOpenChange, value, onSelect, title =
         <CommandEmpty>No model matches.</CommandEmpty>
         {favorites.length > 0 && <CommandGroup heading="Favourites">{favorites.map((k) => row(k, 'fav'))}</CommandGroup>}
         {recent.length > 0 && <CommandGroup heading="Recent">{recent.map((k) => row(k, 'recent'))}</CommandGroup>}
-        {PROVIDER_IDS.map((p) =>
+        {PROVIDER_IDS.filter((p) => p !== 'ondevice').map((p) =>
           usable(p) ? (
             <CommandGroup key={p} heading={PROVIDERS[p].name}>
               {models.filter((m) => m.provider === p).map((m) => row(refKey({ provider: p, model: m.id }), p))}
@@ -142,6 +145,25 @@ export function ModelPickerDialog({ open, onOpenChange, value, onSelect, title =
             </CommandGroup>
           ),
         )}
+        <CommandGroup heading="On-device (Beta)">
+          {ONDEVICE_MODELS.map((m) => {
+            const on = onDeviceEnabled(m.id);
+            return (
+              <CommandItem
+                key={m.id}
+                value={`on-device ${m.id} ${m.label}`}
+                disabled={!on}
+                onSelect={() => pick({ provider: 'ondevice', model: m.id })}
+                className={cn('items-start', !on && 'text-muted-foreground')}
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="truncate">{m.label}</div>
+                  <div className="text-xs text-muted-foreground mt-1">{on ? m.note : 'Not enabled: fails the on-device eval for this task'}</div>
+                </div>
+              </CommandItem>
+            );
+          })}
+        </CommandGroup>
         {typed && usable(fallbackProvider) && (
           <CommandGroup heading="Exact model ID">
             <CommandItem value={`exact ${typed}`} onSelect={() => pick({ provider: fallbackProvider, model: typed })}>
@@ -166,11 +188,13 @@ export function ModelSelector({
   onChange,
   label = 'Model',
   className,
+  task,
 }: {
   value: ModelRef;
   onChange: (ref: ModelRef) => void;
   label?: string;
   className?: string;
+  task?: Task;
 }) {
   const [open, setOpen] = useState(false);
   const catalog = useCatalog();
@@ -186,7 +210,7 @@ export function ModelSelector({
         <span className="truncate flex-1">{text}</span>
         <ChevronsUpDown size={14} className="text-muted-foreground shrink-0" />
       </button>
-      <ModelPickerDialog open={open} onOpenChange={setOpen} value={value} onSelect={onChange} title={label} />
+      <ModelPickerDialog open={open} onOpenChange={setOpen} value={value} onSelect={onChange} title={label} task={task} />
     </>
   );
 }
@@ -200,7 +224,8 @@ export function TaskModelSelector({ task, className }: { task: Task; className?:
   return (
     <ModelSelector
       label={`${TASK_LABELS[task]} model`}
-      value={route.models[0]}
+      task={task}
+      value={route.models[0] ?? { provider: preferences.aiProvider, model: '' }}
       className={className}
       onChange={(ref) =>
         updatePreferences({ routes: { ...preferences.routes, [task]: { ...own, models: [ref, ...(own?.models.slice(1) ?? [])] } } })

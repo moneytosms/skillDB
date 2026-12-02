@@ -10,6 +10,7 @@ const headers = {
 let failed = 0;
 for (const [id, def] of Object.entries(PROVIDERS)) {
   if (def.editableBaseURL) continue; // custom and local servers are configured by the user
+  if (def.baseURL === 'on-device') continue; // no server: models run in the browser
   const res = await fetch(`${def.baseURL}/models`, {
     method: 'OPTIONS',
     headers: {

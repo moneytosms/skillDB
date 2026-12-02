@@ -9,8 +9,10 @@ import { createXai } from '@ai-sdk/xai';
 import { createTogetherAI } from '@ai-sdk/togetherai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type { LanguageModel } from 'ai';
+import type { LanguageModelV4 } from '@ai-sdk/provider';
 
-// No relative imports here: scripts/cors-check.mjs loads this file straight into Node.
+// No static relative imports here: scripts/cors-check.mjs loads this file straight into Node.
+// Dynamic imports are fine: Node only resolves them when called, and cors-check never calls make.
 
 export class CorsBlockedError extends Error {
   name = 'CorsBlockedError';
@@ -25,6 +27,19 @@ export const corsAwareFetch: typeof fetch = async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
     throw new CorsBlockedError(`Could not reach ${new URL(url).origin}: it blocked this site (CORS) or is not running.`, { cause: err });
   }
+};
+
+// Loads the on-device runtime on the first call, so building the model (and the initial bundle) stays free of it.
+const lazyOnDevice = (modelId: string): LanguageModelV4 => {
+  const load = async () => (await import('../ondevice/provider')).makeOnDeviceModel(modelId);
+  return {
+    specificationVersion: 'v4',
+    provider: 'ondevice',
+    modelId,
+    supportedUrls: {},
+    doGenerate: async (options) => (await load()).doGenerate(options),
+    doStream: async (options) => (await load()).doStream(options),
+  };
 };
 
 export type ProviderDef = {
@@ -176,6 +191,19 @@ export const PROVIDERS = {
     keyOptional: true,
     editableBaseURL: true,
     make: compatible('lmstudio'),
+  },
+  ondevice: {
+    name: 'On-device (Beta)',
+    baseURL: 'on-device', // placeholder: models run in this browser, there is no server
+    docsUrl: 'https://huggingface.co/onnx-community/Bonsai-1.7B-ONNX',
+    setupSteps: [
+      'Open Settings > On-device and download a model. You confirm the size first.',
+      'Turn on the tasks it may handle. A model stays off until it passes the eval for that task.',
+      'Needs WebGPU (or Chrome 148+ for Gemini Nano).',
+    ],
+    keyOptional: true,
+    editableBaseURL: false,
+    make: () => lazyOnDevice,
   },
 } satisfies Record<string, ProviderDef>;
 
