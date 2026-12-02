@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { z } from 'zod';
 import { coachTools, type CoachToolInput, type CoachToolName } from '../ai/coachTools';
 import { useStore, type ProfileData } from '../../store/useStore';
+import { createJob, deleteJob } from '../jobs/jobs';
 
 export const MISSING_BULLET = 'That bullet no longer exists in your vault.';
 
@@ -27,10 +28,23 @@ function findBullet(profile: ProfileData, experienceId: string, bulletId: string
   return exp && bullet ? { exp, bullet } : null;
 }
 
-/** Applies a Coach tool call to the vault. Takes a backup first; returns its id for undo. */
-export function applyTool(name: CoachToolName, input: unknown): string {
+/** Prefix of undo ids for jobs: jobs live in Dexie, not in the vault backups. */
+const JOB_UNDO = 'job:';
+
+/**
+ * Applies a Coach tool call. Vault tools take a backup first and return its id for undo.
+ * createJob writes to Dexie and resolves to a job undo id.
+ */
+export function applyTool(name: Exclude<CoachToolName, 'createJob'>, input: unknown): string;
+export function applyTool(name: 'createJob', input: unknown): Promise<string>;
+export function applyTool(name: CoachToolName, input: unknown): string | Promise<string>;
+export function applyTool(name: CoachToolName, input: unknown): string | Promise<string> {
   const store = useStore.getState();
   switch (name) {
+    case 'createJob': {
+      const { company, role, ...rest } = parseInput('createJob', input);
+      return createJob({ company, role, ...rest }).then((job) => `${JOB_UNDO}${job.id}`);
+    }
     case 'addProject': {
       const { name: projectName, description, technologies, link } = parseInput('addProject', input);
       const backupId = store.createBackup();
@@ -88,8 +102,9 @@ function newSkillItems(current: string[], items: string[]): string[] {
   return out;
 }
 
-export function undoApply(backupId: string): void {
-  useStore.getState().restoreBackup(backupId);
+export function undoApply(undoId: string): void | Promise<void> {
+  if (undoId.startsWith(JOB_UNDO)) return deleteJob(undoId.slice(JOB_UNDO.length));
+  useStore.getState().restoreBackup(undoId);
 }
 
 const TITLES: Record<CoachToolName, string> = {
@@ -97,6 +112,7 @@ const TITLES: Record<CoachToolName, string> = {
   updateBullet: 'Reword bullet',
   addExperience: 'Add experience',
   addSkill: 'Add skills',
+  createJob: 'New job',
 };
 
 /** What the diff card shows. Pure: never writes to the store. */
@@ -149,6 +165,17 @@ export function previewTool(name: CoachToolName, input: unknown, profile: Profil
           },
         ],
       };
+    }
+    case 'createJob': {
+      const j = parsed.data as CoachToolInput<'createJob'>;
+      const rows: ToolPreview['rows'] = [
+        { label: 'Company', after: j.company },
+        { label: 'Role', after: j.role },
+      ];
+      if (j.location) rows.push({ label: 'Location', after: j.location });
+      if (j.url) rows.push({ label: 'Link', after: j.url });
+      if (j.jd) rows.push({ label: 'Job description', after: `${j.jd.length} characters` });
+      return { title: TITLES.createJob, rows };
     }
     default:
       return { title: 'Proposed change', rows: [], error: 'This change type is not supported.' };

@@ -1,6 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, Paperclip, Send, Square, X } from 'lucide-react';
 import { ACCEPT } from '../../lib/chat/attachments';
+import { useJobs } from '../../lib/jobs/useJobs';
+import type { Job } from '../../lib/jobs/types';
+import { cn } from '../../lib/utils';
 
 /** A file attached to the next message. `text` is null while it is being read. */
 export type Attachment = { id: string; name: string; text: string | null };
@@ -16,21 +19,69 @@ type PromptBarProps = {
   attachments?: Attachment[];
   onAttach?: (files: FileList | File[]) => void;
   onRemoveAttachment?: (id: string) => void;
+  /** Called when the user picks a job from the @ mention list. The @query is removed from the text. */
+  onMentionJob?: (job: Job) => void;
 };
 
 export const estimateTokens = (chars: number) => Math.ceil(chars / 4);
 
-export function PromptBar({ status, onSend, onStop, tokens, disabled, attachments = [], onAttach, onRemoveAttachment }: PromptBarProps) {
+/** An "@" at the start or after a space, then an optional query, ending at the caret. */
+const MENTION = /(^|\s)@([\w ]{0,20})$/;
+const MAX_MENTIONS = 6;
+
+export function PromptBar({
+  status,
+  onSend,
+  onStop,
+  tokens,
+  disabled,
+  attachments = [],
+  onAttach,
+  onRemoveAttachment,
+  onMentionJob,
+}: PromptBarProps) {
   const [input, setInput] = useState('');
+  const [caret, setCaret] = useState(0);
+  const [active, setActive] = useState(0);
+  const [closedFor, setClosedFor] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const pendingCaret = useRef<number | null>(null);
+  const jobs = useJobs();
   const busy = status === 'submitted' || status === 'streaming';
   const reading = attachments.some((a) => a.text === null);
   const canSend = (!!input.trim() || attachments.length > 0) && !reading && !disabled;
+
+  const mention = MENTION.exec(input.slice(0, caret));
+  const query = mention ? mention[2].trim().toLowerCase() : '';
+  const matches =
+    mention && mention[0] !== closedFor
+      ? jobs.filter((j) => `${j.company} ${j.role}`.toLowerCase().includes(query)).slice(0, MAX_MENTIONS)
+      : [];
+  const open = matches.length > 0;
+  const index = Math.min(active, matches.length - 1);
+
+  useEffect(() => {
+    if (pendingCaret.current === null || !textRef.current) return;
+    textRef.current.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    pendingCaret.current = null;
+  }, [input]);
+
+  const pick = (job: Job) => {
+    if (!mention) return;
+    const start = mention.index + mention[1].length;
+    setInput(input.slice(0, start) + input.slice(caret));
+    setCaret(start);
+    setClosedFor(null);
+    pendingCaret.current = start;
+    onMentionJob?.(job);
+  };
 
   const submit = () => {
     const text = input.trim();
     if (!canSend || busy) return;
     setInput('');
+    setCaret(0);
     onSend(text);
   };
 
@@ -62,6 +113,25 @@ export function PromptBar({ status, onSend, onStop, tokens, disabled, attachment
         }}
         className="flex gap-2 relative items-end"
       >
+        {open && (
+          <ul role="listbox" aria-label="Jobs" className="absolute bottom-full left-0 right-0 mb-2 p-1 bg-popover text-popover-foreground border border-border rounded-xl shadow-md z-20">
+            {matches.map((job, i) => (
+              <li
+                key={job.id}
+                role="option"
+                aria-selected={i === index}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(job);
+                }}
+                className={cn('px-3 py-2 rounded-lg cursor-pointer', i === index && 'bg-accent text-accent-foreground')}
+              >
+                <span className="block text-sm truncate">{job.company}</span>
+                <span className="block text-xs text-muted-foreground truncate">{job.role}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {onAttach && (
           <>
             <input
@@ -88,9 +158,33 @@ export function PromptBar({ status, onSend, onStop, tokens, disabled, attachment
           </>
         )}
         <textarea
+          ref={textRef}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            setCaret(e.target.selectionStart);
+            setActive(0);
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={(e) => {
+            if (open) {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const step = e.key === 'ArrowDown' ? 1 : -1;
+                setActive((index + step + matches.length) % matches.length);
+                return;
+              }
+              if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault();
+                pick(matches[index]);
+                return;
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setClosedFor(mention?.[0] ?? null);
+                return;
+              }
+            }
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
               submit();

@@ -42,6 +42,17 @@ export const coachTools = {
       items: z.array(z.string()).min(1),
     }),
   }),
+  createJob: tool({
+    description: 'Propose tracking a job the user wants to apply to. Use it when the user describes a job or pastes a posting.',
+    inputSchema: z.object({
+      company: z.string().min(1),
+      role: z.string().min(1),
+      url: z.string().optional(),
+      location: z.string().optional(),
+      jd: z.string().optional().describe('Full job description text'),
+      notes: z.string().optional(),
+    }),
+  }),
 };
 
 export type CoachToolName = keyof typeof coachTools;

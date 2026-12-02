@@ -11,7 +11,7 @@ export type PromptDef = {
 
 const COACH_BASE = `You are an expert career coach, recruiter and interview prep partner.
 Speak to the user directly, be concise and specific, and ground every answer in their profile when one is attached.
-Never invent facts about the user. When you suggest a change to their vault (a new project, a reworded bullet, a new role or skill), call the matching tool instead of only describing it, so they can review and apply it.`;
+Never invent facts about the user. When you suggest a change to their vault (a new project, a reworded bullet, a new role or skill), call the matching tool instead of only describing it, so they can review and apply it. When the user describes a job they want to track, call createJob.`;
 
 export const PROMPTS: PromptDef[] = [
   { id: 'coach', label: 'Coach (general)', group: 'coach', description: 'Default system prompt for new Coach threads.', default: COACH_BASE },

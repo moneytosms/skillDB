@@ -9,6 +9,8 @@ import { COACH_PRESETS, getPrompt, promptDef } from '../../lib/ai/prompts';
 import { coachTools, type CoachUIMessage } from '../../lib/ai/coachTools';
 import { aiErrorMessage } from '../../lib/ai/useAI';
 import { branchThread, getThread, messageText, updateThread, type Thread } from '../../lib/chat/threads';
+import { getJob } from '../../lib/jobs/jobs';
+import type { Job } from '../../lib/jobs/types';
 import { ATTACHMENT_PREFIX, attachmentPart, attachmentText } from '../../lib/chat/attachments';
 import { ChatMessage } from './ChatMessage';
 import { PromptBar, estimateTokens, type Attachment } from './PromptBar';
@@ -26,6 +28,29 @@ type ChatViewProps = {
 
 const presetLabel = (id: string) => COACH_PRESETS.find((p) => p.id === id)?.label ?? promptDef(id).label;
 
+const JD_LIMIT = 6000;
+
+function salaryRange(job: Job): string | undefined {
+  const cur = job.currency ? ` ${job.currency}` : '';
+  if (job.salaryMin !== undefined && job.salaryMax !== undefined) return `${job.salaryMin}-${job.salaryMax}${cur}`;
+  if (job.salaryMin !== undefined) return `from ${job.salaryMin}${cur}`;
+  if (job.salaryMax !== undefined) return `up to ${job.salaryMax}${cur}`;
+  return undefined;
+}
+
+/** Plain-text job context for the model: used in the system prompt of a job-linked thread and as an @job attachment. */
+export function jobContextBlock(job: Job): string {
+  const lines = ['Job being prepared for:', `Company: ${job.company}`, `Role: ${job.role}`];
+  if (job.location) lines.push(`Location: ${job.location}`);
+  if (job.remote) lines.push(`Remote: ${job.remote}`);
+  const salary = salaryRange(job);
+  if (salary) lines.push(`Salary range: ${salary}`);
+  if (job.notes.trim()) lines.push(`Notes:\n${job.notes.trim()}`);
+  const jd = job.jd?.trim();
+  if (jd) lines.push(`Job description:\n${jd.slice(0, JD_LIMIT)}${jd.length > JD_LIMIT ? '\n[truncated]' : ''}`);
+  return lines.join('\n');
+}
+
 export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
   const profile = useStore((s) => s.profile);
   // Subscribe so prompt overrides from Settings > Prompts re-render this view.
@@ -36,10 +61,31 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [mockOpen, setMockOpen] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [job, setJob] = useState<Job | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    if (!thread.jobId) {
+      setJob(null);
+      return;
+    }
+    void getJob(thread.jobId).then((j) => {
+      if (live) setJob(j ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [thread.jobId]);
 
   const instructions =
     getPrompt(preset) +
-    (includeProfile ? '\n\nUser profile (JSON, ids are needed for tool calls):\n' + JSON.stringify(profile) : '');
+    (includeProfile ? '\n\nUser profile (JSON, ids are needed for tool calls):\n' + JSON.stringify(profile) : '') +
+    (job ? '\n\n' + jobContextBlock(job) : '');
+
+  const mentionJob = (picked: Job) => {
+    const id = `job:${picked.id}`;
+    setAttachments((list) => (list.some((a) => a.id === id) ? list : [...list, { id, name: `@${picked.company}`, text: jobContextBlock(picked) }]));
+  };
 
   // useChat builds its Chat once per id, so the transport must stay stable and read the latest instructions per request.
   const instructionsRef = useRef(instructions);
@@ -180,6 +226,7 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
     >
       <div className="bg-card md:border-x border-b border-border px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <span className="font-medium">{presetLabel(preset)}</span>
+        {job && <span className="text-muted-foreground truncate">{`Job: ${job.company} - ${job.role}`}</span>}
         <label className="flex items-center gap-2 text-muted-foreground">
           <input type="checkbox" checked={includeProfile} onChange={(e) => void toggleProfile(e.target.checked)} />
           Include my profile
@@ -271,6 +318,7 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
         disabled={mockOpen}
         attachments={attachments}
         onAttach={attach}
+        onMentionJob={mentionJob}
         onRemoveAttachment={(id) => setAttachments((list) => list.filter((a) => a.id !== id))}
       />
     </div>

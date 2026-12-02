@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import {
   afterEach,
   beforeAll,
@@ -76,7 +77,7 @@ describe("JobSheet", () => {
   it("shows the job and adds a timeline note", async () => {
     const user = userEvent.setup();
     const job = await createJob({ company: "Acme", role: "Engineer" });
-    render(<JobSheet jobId={job.id} onClose={() => {}} />);
+    render(<MemoryRouter><JobSheet jobId={job.id} onClose={() => {}} /></MemoryRouter>);
     expect(await screen.findByText("Acme")).toBeTruthy();
     await user.type(
       screen.getByRole("textbox", { name: "Add note" }),
@@ -90,7 +91,7 @@ describe("JobSheet", () => {
   });
 
   it("renders nothing without a job", () => {
-    const { container } = render(<JobSheet jobId={null} onClose={() => {}} />);
+    const { container } = render(<MemoryRouter><JobSheet jobId={null} onClose={() => {}} /></MemoryRouter>);
     expect(container.innerHTML).toBe("");
   });
 });

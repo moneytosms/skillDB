@@ -29,15 +29,16 @@ export function ToolCallCard({ toolName, toolCallId, input, state, output, onDec
 
   const preview = previewTool(toolName, input, profile);
 
-  const apply = () => {
+  const apply = async () => {
     let id: string;
     try {
-      id = applyTool(toolName, input);
+      id = await applyTool(toolName, input);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not apply this change.');
       return;
     }
-    toast.success('Applied to Vault', { action: { label: 'Undo', onClick: () => undoApply(id) } });
+    const message = toolName === 'createJob' ? 'Added to Jobs' : 'Applied to Vault';
+    toast.success(message, { action: { label: 'Undo', onClick: () => void undoApply(id) } });
     onDecide({ status: 'applied' });
   };
 
@@ -73,7 +74,7 @@ export function ToolCallCard({ toolName, toolCallId, input, state, output, onDec
       {preview.error && <p role="alert" className="text-sm">{preview.error}</p>}
       {!output && (
         <div className="flex gap-2">
-          <Button size="sm" onClick={apply} disabled={!!preview.error}>
+          <Button size="sm" onClick={() => void apply()} disabled={!!preview.error}>
             Apply
           </Button>
           <Button size="sm" variant="outline" onClick={() => onDecide({ status: 'discarded' })}>
