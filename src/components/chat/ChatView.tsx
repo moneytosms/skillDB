@@ -9,10 +9,13 @@ import { COACH_PRESETS, getPrompt, promptDef } from '../../lib/ai/prompts';
 import { coachTools, type CoachUIMessage } from '../../lib/ai/coachTools';
 import { aiErrorMessage } from '../../lib/ai/useAI';
 import { branchThread, getThread, messageText, updateThread, type Thread } from '../../lib/chat/threads';
+import { buildExportPrompt, buildSystemPrompt, buildTranscript, DEFAULT_SETTINGS, DEFEND_PRESET, type CoachSettings } from '../../lib/chat/coachMode';
 import { getJob } from '../../lib/jobs/jobs';
 import type { Job } from '../../lib/jobs/types';
-import { ATTACHMENT_PREFIX, attachmentPart, attachmentText } from '../../lib/chat/attachments';
+import { ATTACHMENT_PREFIX, attachmentPart, attachmentText, parseAttachment } from '../../lib/chat/attachments';
 import { ChatMessage } from './ChatMessage';
+import { CoachSettingsBar } from './CoachSettingsBar';
+import { ExportPromptDialog } from './ExportPromptDialog';
 import { PromptBar, estimateTokens, type Attachment } from './PromptBar';
 import { MockInterview } from './MockInterview';
 import { Markdown } from './Markdown';
@@ -60,6 +63,8 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
   const [summary, setSummary] = useState(thread.summary);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [mockOpen, setMockOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [settings, setSettings] = useState<CoachSettings>(thread.settings ?? DEFAULT_SETTINGS);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [job, setJob] = useState<Job | null>(null);
 
@@ -77,10 +82,15 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
     };
   }, [thread.jobId]);
 
-  const instructions =
-    getPrompt(preset) +
-    (includeProfile ? '\n\nUser profile (JSON, ids are needed for tool calls):\n' + JSON.stringify(profile) : '') +
-    (job ? '\n\n' + jobContextBlock(job) : '');
+  const promptArgs = {
+    base: getPrompt(preset),
+    preset,
+    profile,
+    includeProfile,
+    jobBlock: job ? jobContextBlock(job) : undefined,
+    settings,
+  };
+  const instructions = buildSystemPrompt(promptArgs);
 
   const mentionJob = (picked: Job) => {
     const id = `job:${picked.id}`;
@@ -202,6 +212,20 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
     onSaved?.();
   };
 
+  const changeSettings = async (next: CoachSettings) => {
+    setSettings(next);
+    await updateThread(thread.id, { settings: next });
+    onSaved?.();
+  };
+
+  const exportTranscript = messages
+    .filter((m): m is CoachUIMessage & { role: 'user' | 'assistant' } => m.role === 'user' || m.role === 'assistant')
+    .map((m) => ({
+      role: m.role,
+      text: m.parts.map((p) => (p.type === 'text' && !parseAttachment(p.text) ? p.text : '')).join(''),
+    }));
+  const exportFilename = thread.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'coach';
+
   const finishMock = async (text: string) => {
     const fresh = await getThread(thread.id);
     setSummary(fresh?.summary ?? text);
@@ -233,9 +257,16 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
         </label>
         <button
           type="button"
+          onClick={() => setExportOpen(true)}
+          className="ml-auto px-3 py-1.5 text-xs rounded-lg bg-secondary text-secondary-foreground border border-border hover:bg-accent transition-colors"
+        >
+          Export prompt
+        </button>
+        <button
+          type="button"
           onClick={() => setMockOpen((o) => !o)}
           aria-pressed={mockOpen}
-          className="ml-auto px-3 py-1.5 text-xs rounded-lg bg-secondary text-secondary-foreground border border-border hover:bg-accent transition-colors"
+          className="px-3 py-1.5 text-xs rounded-lg bg-secondary text-secondary-foreground border border-border hover:bg-accent transition-colors"
         >
           Mock interview
         </button>
@@ -248,6 +279,14 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
           </details>
         )}
       </div>
+      {!mockOpen && <CoachSettingsBar settings={settings} onChange={(s) => void changeSettings(s)} projects={profile.projects} defend={preset === DEFEND_PRESET} />}
+      <ExportPromptDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        promptText={buildExportPrompt(promptArgs)}
+        transcriptText={buildTranscript(exportTranscript, thread.title)}
+        filenameBase={exportFilename}
+      />
       {mockOpen ? (
         <div className="flex-1 overflow-y-auto bg-background md:border-x border-border">
           <MockInterview thread={{ ...thread, preset, includeProfile, messages, summary }} onFinished={(s) => void finishMock(s)} onClose={() => setMockOpen(false)} />
@@ -257,6 +296,16 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center min-h-full gap-4 text-center">
               <p className="text-sm text-muted-foreground">Pick a focus for this chat, or just start typing.</p>
+              {preset === DEFEND_PRESET && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void send('Begin the session. Ask your first question.')}
+                  className="px-4 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Start defence
+                </button>
+              )}
               <div className="grid gap-2 sm:grid-cols-2 w-full max-w-2xl" role="group" aria-label="Presets">
                 {COACH_PRESETS.map((p) => (
                   <button

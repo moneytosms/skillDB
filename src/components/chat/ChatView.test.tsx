@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 
-const usage = { inputTokens: { total: 3, noCache: 3, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 2, text: 2, reasoning: 0 } };
+const usage = {
+  inputTokens: { total: 3, noCache: 3, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 2, text: 2, reasoning: 0 },
+};
 const mockModel = new MockLanguageModelV4({
   doStream: async () => ({
     stream: simulateReadableStream({
@@ -14,7 +17,11 @@ const mockModel = new MockLanguageModelV4({
         { type: 'text-delta', id: '1', delta: 'Hello ' },
         { type: 'text-delta', id: '1', delta: 'there' },
         { type: 'text-end', id: '1' },
-        { type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage },
+        {
+          type: 'finish',
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage,
+        },
       ],
     }),
   }),
@@ -26,6 +33,8 @@ import { ChatView } from './ChatView';
 import { createThread, getThread, messageText } from '../../lib/chat/threads';
 import { db } from '../../lib/db';
 import { getPrompt } from '../../lib/ai/prompts';
+import { intensityBlock, DEFEND_PRESET } from '../../lib/chat/coachMode';
+import { useStore } from '../../store/useStore';
 
 type PromptMessage = { role: string; content: unknown };
 const callPrompt = (i: number) => mockModel.doStreamCalls[i].prompt as unknown as PromptMessage[];
@@ -38,8 +47,21 @@ async function sendAndWait(text: string) {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy(), { timeout: 3000 });
 }
 
+const demoProject = {
+  id: 'p1',
+  name: 'Payments API',
+  description: 'Ledger service',
+  technologies: ['Go'],
+};
+const originalProjects = useStore.getState().profile.projects;
+
 beforeEach(() => db.threads.clear());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useStore.setState({
+    profile: { ...useStore.getState().profile, projects: originalProjects },
+  });
+});
 
 describe('ChatView', () => {
   it('streams a reply, shows Stop while streaming, and persists the thread', async () => {
@@ -122,8 +144,12 @@ describe('ChatView', () => {
   it('sends attached file text to the model and shows it as a chip', async () => {
     const thread = await createThread('coach');
     render(<ChatView thread={thread} />);
-    const file = new File(['Staff Rust engineer, payments team'], 'job.txt', { type: 'text/plain' });
-    fireEvent.change(screen.getByTestId('attach-input'), { target: { files: [file] } });
+    const file = new File(['Staff Rust engineer, payments team'], 'job.txt', {
+      type: 'text/plain',
+    });
+    fireEvent.change(screen.getByTestId('attach-input'), {
+      target: { files: [file] },
+    });
     expect(await screen.findByRole('button', { name: 'Remove job.txt' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Reading...')).toBeNull());
     await waitFor(() => expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false));
@@ -138,5 +164,49 @@ describe('ChatView', () => {
     expect(prompt).toContain('See the attached file.');
     expect(screen.getByText('Attached: job.txt')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remove job.txt' })).toBeNull();
+  });
+
+  it('changing intensity updates the next system prompt and persists the settings', async () => {
+    const thread = await createThread('coach');
+    render(<ChatView thread={thread} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Grill' }));
+    await waitFor(async () => expect((await getThread(thread.id))?.settings?.intensity).toBe('grill'));
+
+    const start = mockModel.doStreamCalls.length;
+    await sendAndWait('Ready');
+    expect(systemOf(start)).toContain(intensityBlock('grill'));
+    expect(systemOf(start)).not.toContain(intensityBlock('standard'));
+  });
+
+  it('defend preset shows the project select and Start defence sends the kickoff with the project', async () => {
+    useStore.setState({
+      profile: { ...useStore.getState().profile, projects: [demoProject] },
+    });
+    const thread = await createThread(DEFEND_PRESET);
+    thread.settings = {
+      intensity: 'standard',
+      style: 'mixed',
+      focus: [],
+      projectId: 'p1',
+    };
+    render(<ChatView thread={thread} />);
+
+    expect((screen.getByRole('combobox', { name: 'Project' }) as HTMLSelectElement).value).toBe('p1');
+    const start = mockModel.doStreamCalls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Start defence' }));
+
+    await screen.findByRole('button', { name: 'Stop' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy(), { timeout: 3000 });
+    const user = callPrompt(start).filter((m) => m.role === 'user');
+    expect(JSON.stringify(user)).toContain('Begin the session. Ask your first question.');
+    expect(systemOf(start)).toContain('Project under defence:');
+    expect(systemOf(start)).toContain('Name: Payments API');
+  });
+
+  it('Export prompt opens the dialog with the prompt text', async () => {
+    const thread = await createThread('coach');
+    render(<ChatView thread={thread} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Export prompt' }));
+    expect(await screen.findByText(/## Start/)).toBeTruthy();
   });
 });
