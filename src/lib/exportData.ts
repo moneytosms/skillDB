@@ -1,6 +1,6 @@
 import type { AppPreferences, ApiKeys, GeneratedResume, ProfileData } from '../store/useStore';
 import { decryptBlob, encryptBlob, VAULT_ITERATIONS, type EncryptedBlob } from './vault';
-import { PROVIDER_IDS, PROVIDERS } from './ai/providers';
+import { PROVIDER_IDS, PROVIDER_NAMES } from './ai/providerIds';
 import { z } from 'zod';
 import { normalizeProfile } from './profile';
 import { fromJsonResume, isJsonResume } from './jsonResume';
@@ -46,7 +46,7 @@ export function maskApiKeys(apiKeys: Partial<ApiKeys>): MaskedKey[] {
           ? value
           : [];
     for (const item of items) {
-      if (item.key) masked.push({ provider: PROVIDERS[id].name, label: item.name, last4: item.key.slice(-4) });
+      if (item.key) masked.push({ provider: PROVIDER_NAMES[id], label: item.name, last4: item.key.slice(-4) });
     }
   }
   return masked;

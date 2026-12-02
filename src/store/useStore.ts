@@ -28,7 +28,7 @@ import {
   type VaultMeta,
 } from '../lib/vault';
 import type { Theme } from '../lib/theme';
-import { PROVIDER_IDS, type ProviderId } from '../lib/ai/providers';
+import { PROVIDER_IDS, type ProviderId } from '../lib/ai/providerIds';
 import type { RotationPolicy } from '../lib/ai/rotation';
 import type { Route, Task } from '../lib/ai/routing';
 import type { RenderOptions } from '../lib/render/options';

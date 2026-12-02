@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { v4 as uuidv4 } from 'uuid';
-import { PROVIDER_IDS, type ProviderId } from './ai/providers';
+import { PROVIDER_IDS, type ProviderId } from './ai/providerIds';
 import type {
   ApiKeyItem,
   ApiKeyList,

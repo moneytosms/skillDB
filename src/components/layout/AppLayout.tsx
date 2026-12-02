@@ -1,15 +1,16 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { applyTheme } from '../../lib/theme';
 import { NAV_ITEMS } from '../../lib/nav';
 import { useStore } from '../../store/useStore';
-import { ExportDialog } from '../ExportDialog';
 import { StorageGuardBanner } from '../StorageGuardBanner';
 import { VaultUnlockDialog } from '../VaultUnlockDialog';
 import { CommandPalette } from './CommandPalette';
 import { ShortcutsDialog } from './ShortcutsDialog';
+
+const ExportDialog = lazy(() => import('../ExportDialog').then((m) => ({ default: m.ExportDialog })));
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -169,7 +170,11 @@ export function AppLayout({ children }: AppLayoutProps) {
         onShortcuts={() => setShortcutsOpen(true)}
       />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-      {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
+      {exportOpen && (
+        <Suspense fallback={null}>
+          <ExportDialog onClose={() => setExportOpen(false)} />
+        </Suspense>
+      )}
       <VaultUnlockDialog />
     </div>
   );
