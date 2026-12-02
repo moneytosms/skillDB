@@ -1,3 +1,19 @@
+import { textToBullets } from './profile';
+export function escapeLatex(str: string | undefined | null): string {
+  if (!str) return '';
+  return String(str)
+    .replace(/\\/g, '\\textbackslash ')
+    .replace(/&/g, '\\&')
+    .replace(/%/g, '\\%')
+    .replace(/\$/g, '\\$')
+    .replace(/#/g, '\\#')
+    .replace(/_/g, '\\_')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
+    .replace(/~/g, '\\textasciitilde ')
+    .replace(/\^/g, '\\textasciicircum ');
+}
+
 export function jsonToLatex(jsonString: string, variant: string, fontStyle: string): string {
   let data;
   try {
@@ -8,20 +24,7 @@ export function jsonToLatex(jsonString: string, variant: string, fontStyle: stri
 
   const { personalInfo = {}, education = [], experience = [], projects = [], skills = {}, certifications = [], awards = [], coverLetter } = data;
 
-  const esc = (str: string | undefined | null) => {
-    if (!str) return '';
-    return String(str)
-      .replace(/\\/g, '\\textbackslash ')
-      .replace(/&/g, '\\&')
-      .replace(/%/g, '\\%')
-      .replace(/\$/g, '\\$')
-      .replace(/#/g, '\\#')
-      .replace(/_/g, '\\_')
-      .replace(/\{/g, '\\{')
-      .replace(/\}/g, '\\}')
-      .replace(/~/g, '\\textasciitilde ')
-      .replace(/\^/g, '\\textasciicircum ');
-  };
+  const esc = escapeLatex;
 
   const getFontPackage = (style: string) => {
     if (style === 'serif') return '\\usepackage{libertine}';
@@ -59,9 +62,11 @@ export function jsonToLatex(jsonString: string, variant: string, fontStyle: stri
     bodyCode += `${sectionCmd}{EXPERIENCE}\n\\resumeSubHeadingListStart\n`;
     experience.forEach((exp: any) => {
       bodyCode += `  \\resumeSubheading{${esc(exp.role)}}{${esc(exp.startDate)} -- ${esc(exp.endDate)}}{${esc(exp.company)}}{}\n`;
-      if (exp.description && exp.description.length > 0) {
+      // Resumes saved before v2 hold the bullets as one "- a\n- b" string.
+      const bullets: string[] = typeof exp.description === 'string' ? textToBullets(exp.description).map((b) => b.text) : exp.description ?? [];
+      if (bullets.length > 0) {
         bodyCode += `  \\resumeItemListStart\n`;
-        exp.description.forEach((desc: string) => {
+        bullets.forEach((desc: string) => {
           bodyCode += `    \\resumeItem{${esc(desc)}}\n`;
         });
         bodyCode += `  \\resumeItemListEnd\n`;

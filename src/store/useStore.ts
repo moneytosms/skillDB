@@ -1,12 +1,44 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
+import { toast } from 'sonner';
+import type { Stage } from '../lib/jobs/types';
+import {
+  db,
+  deletePdf,
+  loadAll,
+  MAX_BACKUPS,
+  saveApiKeys,
+  saveBackups,
+  savePdf,
+  savePreferences,
+  saveProfile,
+  saveResumes,
+  saveVaultMeta,
+  sortResumes,
+  toKeyItems,
+} from '../lib/db';
+import {
+  createVault,
+  getSessionKey,
+  isEncrypted,
+  openKey,
+  sealKey,
+  setSessionKey,
+  unlockVault as deriveVaultKey,
+  type VaultMeta,
+} from '../lib/vault';
+import type { Theme } from '../lib/theme';
+import { PROVIDER_IDS, type ProviderId } from '../lib/ai/providerIds';
+import type { RotationPolicy } from '../lib/ai/rotation';
+import type { Route, Task } from '../lib/ai/routing';
+import type { RenderOptions } from '../lib/render/options';
+import { normalizeProfile } from '../lib/profile';
 
-export const PROVIDER_MODELS = {
-  gemini: ['gemini-3.1-pro-preview', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-pro-exp-02-05', 'gemini-2.0-flash', 'gemini-2.0-flash-lite-preview-02-05', 'gemini-1.5-pro', 'gemini-1.5-flash'],
-  groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'meta-llama/llama-4-scout-17b-16e-instant', 'groq/compound', 'deepseek-r1-distill-llama-70b', 'deepseek-r1-distill-qwen-32b', 'qwen-2.5-coder-32b', 'mixtral-8x7b-32768', 'gemma2-9b-it'],
-  openai: ['gpt-4.5-preview', 'o3-mini', 'o1', 'o1-mini', 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo'],
-  anthropic: ['claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229'],
+export type Bullet = {
+  id: string;
+  text: string;
+  skills: string[];
+  metric?: string;
 };
 
 export type Experience = {
@@ -16,7 +48,7 @@ export type Experience = {
   startDate: string;
   endDate: string;
   current: boolean;
-  description: string;
+  bullets: Bullet[];
 };
 
 export type Project = {
@@ -79,21 +111,41 @@ export type ApiKeyItem = {
   id: string;
   name: string;
   key: string;
+  enabled?: boolean; // missing means enabled
 };
 
 export type ApiKeyList = string | ApiKeyItem[];
 
-export type ApiKeys = {
-  gemini: ApiKeyList;
-  openai: ApiKeyList;
-  anthropic: ApiKeyList;
-  groq: ApiKeyList;
-};
+export type ApiKeys = Record<ProviderId, ApiKeyList>;
+
+export const emptyApiKeys = (): ApiKeys => Object.fromEntries(PROVIDER_IDS.map((id) => [id, ''])) as ApiKeys;
 
 export type AppPreferences = {
-  theme: 'light' | 'dark';
-  aiProvider: 'gemini' | 'groq' | 'openai' | 'anthropic';
+  theme: Theme;
+  aiProvider: ProviderId;
   aiModel: string;
+  baseURLs?: Partial<Record<ProviderId, string>>;
+  rotation?: Partial<Record<ProviderId, RotationPolicy>>;
+  monthlyTokenBudget?: number; // per key, soft warning only
+  routes?: Partial<Record<Task, Route>>;
+  favoriteModels?: string[]; // `provider:model`
+  recentModels?: string[];
+  displayName: string;
+  pageSize: 'A4' | 'Letter';
+  dateFormat: 'MMM yyyy' | 'MM/yyyy' | 'yyyy-MM';
+  jobStages?: Stage[]; // Settings > Job tracker; default DEFAULT_STAGES (src/lib/jobs/stages.ts)
+  reminderDays?: number; // stale badge threshold, default 7
+  jobsView?: 'board' | 'table' | 'calendar' | 'stats';
+  prompts?: Partial<Record<string, string>>; // user overrides keyed by PromptId (src/lib/ai/prompts.ts)
+};
+
+export const DEFAULT_PREFERENCES: AppPreferences = {
+  theme: 'system',
+  aiProvider: 'gemini',
+  aiModel: 'gemini-flash-latest',
+  displayName: '',
+  pageSize: 'A4',
+  dateFormat: 'MMM yyyy',
 };
 
 export type GeneratedResume = {
@@ -101,6 +153,9 @@ export type GeneratedResume = {
   jobDescription: string;
   content: string; // JSON string of tailored profile
   createdAt: string;
+  template?: string;
+  options?: RenderOptions;
+  jobId?: string; // Job this resume was tailored for
 };
 
 export type ProfileBackup = {
@@ -109,12 +164,19 @@ export type ProfileBackup = {
   profile: ProfileData;
 };
 
+export type ImportExtras = { resumes?: GeneratedResume[]; preferences?: Partial<AppPreferences>; apiKeys?: ApiKeys };
+
+/** Not persisted as a whole: meta goes to the settings table, the derived key stays in memory. */
+export type VaultState = { meta: VaultMeta | null; unlocked: boolean };
+
 interface State {
   profile: ProfileData;
   apiKeys: ApiKeys;
   resumes: GeneratedResume[];
   preferences: AppPreferences;
   backups: ProfileBackup[];
+  vault: VaultState;
+  unlockPromptOpen: boolean;
   
   // Actions
   updatePersonalInfo: (data: Partial<PersonalInfo>) => void;
@@ -145,18 +207,40 @@ interface State {
   moveMiscItem: (id: string, direction: 'up' | 'down') => void;
 
   updateApiKeys: (keys: Partial<ApiKeys>) => void;
-  saveResume: (resume: Omit<GeneratedResume, 'id' | 'createdAt'>) => void;
+  saveResume: (resume: Omit<GeneratedResume, 'id' | 'createdAt'>) => string;
+  recordPdf: (id: string, pdf: Uint8Array, options: RenderOptions) => void;
+  setResumeOptions: (id: string, options: RenderOptions) => void;
   deleteResume: (id: string) => void;
 
-  importData: (data: any) => void;
-  mergeProfileData: (data: any) => void;
+  /** Snapshots the current profile first; returns the snapshot id (for Undo). */
+  applyImportResult: (profile: ProfileData, extras?: ImportExtras) => string;
   updatePreferences: (prefs: Partial<AppPreferences>) => void;
   
-  createBackup: () => void;
+  createBackup: () => string;
   restoreBackup: (id: string) => void;
   deleteBackup: (id: string) => void;
   resetStore: () => void;
+  hydrate: () => Promise<void>;
+
+  enableVault: (passphrase: string, iterations?: number) => Promise<void>;
+  unlockVault: (passphrase: string) => Promise<void>;
+  lockVault: () => Promise<void>;
+  changeVaultPassphrase: (current: string, next: string) => Promise<void>;
+  disableVault: (passphrase: string) => Promise<void>;
 }
+
+const mapKeys = async (apiKeys: ApiKeys, fn: (key: string) => Promise<string>): Promise<ApiKeys> => {
+  const entries = await Promise.all(
+    (Object.keys(apiKeys) as ProviderId[]).map(async (id) => {
+      const items = await Promise.all(toKeyItems(apiKeys[id]).map(async (item) => ({ ...item, key: await fn(item.key) })));
+      return [id, items] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as ApiKeys;
+};
+
+/** Sealed (`enc:`) keys opened with `key`; plaintext ones left as is. */
+const openAll = (apiKeys: ApiKeys, key: CryptoKey) => mapKeys(apiKeys, (k) => (isEncrypted(k) ? openKey(key, k) : Promise.resolve(k)));
 
 const defaultPersonalInfo: PersonalInfo = {
   name: '',
@@ -188,8 +272,7 @@ const moveItem = <T extends { id: string }>(array: T[], id: string, direction: '
 };
 
 export const useStore = create<State>()(
-  persist(
-    (set) => ({
+    (set, get) => ({
       profile: {
         personalInfo: defaultPersonalInfo,
         experience: [],
@@ -198,19 +281,12 @@ export const useStore = create<State>()(
         skills: [],
         miscellaneous: [],
       },
-      apiKeys: {
-        gemini: '',
-        openai: '',
-        anthropic: '',
-        groq: '',
-      },
-      preferences: {
-        theme: 'light',
-        aiProvider: 'gemini',
-        aiModel: 'gemini-2.5-pro',
-      },
+      apiKeys: emptyApiKeys(),
+      preferences: DEFAULT_PREFERENCES,
       resumes: [],
       backups: [],
+      vault: { meta: null, unlocked: false },
+      unlockPromptOpen: false,
 
       updatePersonalInfo: (data) =>
         set((state) => ({
@@ -365,180 +441,84 @@ export const useStore = create<State>()(
           },
         })),
 
-      updateApiKeys: (keys) =>
+      updateApiKeys: (keys) => {
+        if (isVaultLocked()) {
+          toast.error('Unlock the vault to edit keys');
+          return;
+        }
         set((state) => ({
           apiKeys: { ...state.apiKeys, ...keys },
-        })),
+        }));
+      },
 
       updatePreferences: (prefs) => 
         set((state) => {
-          const newPrefs = { ...state.preferences, ...prefs };
-          if (newPrefs.theme === 'dark') {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
-          }
-          return { preferences: newPrefs };
+          return { preferences: { ...state.preferences, ...prefs } };
         }),
 
-      saveResume: (resume) =>
+      saveResume: (resume) => {
+        const id = uuidv4();
         set((state) => ({
           resumes: [
-            { ...resume, id: uuidv4(), createdAt: new Date().toISOString() },
+            { ...resume, id, createdAt: new Date().toISOString() },
             ...state.resumes,
           ],
+        }));
+        return id;
+      },
+      recordPdf: (id, pdf, options) => {
+        set((state) => ({
+          resumes: state.resumes.map((r) => (r.id === id ? { ...r, template: options.template, options } : r)),
+        }));
+        enqueue(() => savePdf(id, pdf));
+      },
+      setResumeOptions: (id, options) =>
+        set((state) => ({
+          resumes: state.resumes.map((r) => (r.id === id ? { ...r, template: options.template, options } : r)),
         })),
-      deleteResume: (id) =>
+      deleteResume: (id) => {
         set((state) => ({
           resumes: state.resumes.filter((r) => r.id !== id),
-        })),
+        }));
+        enqueue(() => deletePdf(id));
+      },
 
-      importData: (data) =>
-        set((state) => ({
-          profile: data.profile || state.profile,
-          apiKeys: data.apiKeys || state.apiKeys,
-          resumes: data.resumes || state.resumes,
-        })),
-
-      mergeProfileData: (data) =>
+      applyImportResult: (profile, extras = {}) => {
+        const backupId = get().createBackup();
+        const keysBlocked = !!extras.apiKeys && isVaultLocked();
+        if (keysBlocked) toast.error('Unlock the vault to import keys');
         set((state) => {
-          const p = state.profile;
-          
-          const isSimilar = (s1: string, s2: string) => {
-            if (!s1 && !s2) return true;
-            if (!s1 || !s2) return false;
-            
-            const norm1 = s1.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
-            const norm2 = s2.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
-            
-            // exact or substring on compressed
-            const comp1 = norm1.replace(/\s+/g, '');
-            const comp2 = norm2.replace(/\s+/g, '');
-            if (comp1 === comp2) return true;
-            if (comp1.includes(comp2) || comp2.includes(comp1)) return true;
-            
-            const tokens1 = new Set(norm1.split(/\s+/).filter(Boolean));
-            const tokens2 = new Set(norm2.split(/\s+/).filter(Boolean));
-            
-            if (tokens1.size === 0 || tokens2.size === 0) return false;
-            
-            let intersection = 0;
-            for (const t of tokens1) {
-              if (tokens2.has(t)) intersection++;
-            }
-            
-            const minTokens = Math.min(tokens1.size, tokens2.size);
-            if (intersection / minTokens >= 0.6) return true;
-            
-            return false;
-          };
-
-          const mergeByFields = (existingArray: any[], newArray: any[], fields: string[]) => {
-            const merged = [...existingArray];
-            for (const newItem of newArray) {
-              const duplicateIndex = merged.findIndex(existingItem => 
-                fields.every(field => isSimilar(String(existingItem[field] || ''), String(newItem[field] || '')))
-              );
-
-              if (duplicateIndex !== -1) {
-                // Merge the items
-                const existing = merged[duplicateIndex];
-                
-                // For strings, take the longer one or merge logic
-                const mergedItem = { ...existing };
-                
-                Object.keys(newItem).forEach(key => {
-                  if (key === 'id') return;
-                  if (Array.isArray(existing[key]) && Array.isArray(newItem[key])) {
-                     // Union arrays (e.g. bullets or technologies)
-                     const combined = [...existing[key]];
-                     newItem[key].forEach((item: any) => {
-                       const itemStr = String(item);
-                       if (!combined.some(c => isSimilar(String(c), itemStr))) {
-                         combined.push(item);
-                       }
-                     });
-                     mergedItem[key] = combined;
-                  } else if (typeof existing[key] === 'string' && typeof newItem[key] === 'string') {
-                     // Take the longer string
-                     if ((newItem[key] as string).length > (existing[key] as string).length) {
-                       mergedItem[key] = newItem[key];
-                     }
-                  } else if (!existing[key] && newItem[key]) {
-                     mergedItem[key] = newItem[key];
-                  }
-                });
-
-                merged[duplicateIndex] = mergedItem;
-              } else {
-                merged.push({ ...newItem, id: newItem.id || uuidv4() });
-              }
-            }
-            return merged;
-          };
-
-          const mergeSkills = (existingSkills: Skill[], newSkills: Skill[]) => {
-            const merged = [...existingSkills];
-            for (const newSkill of newSkills) {
-              const existingIndex = merged.findIndex(s => isSimilar(s.category, newSkill.category));
-              if (existingIndex >= 0) {
-                const nonDuplicateItems = newSkill.items.filter(newItem => 
-                  !merged[existingIndex].items.some(existingItem => isSimilar(existingItem, newItem))
-                );
-                merged[existingIndex] = {
-                  ...merged[existingIndex],
-                  items: [...merged[existingIndex].items, ...nonDuplicateItems]
-                };
-              } else {
-                merged.push({ ...newSkill, id: newSkill.id || uuidv4() });
-              }
-            }
-            return merged;
-          };
-
-          const mergePersonalInfo = (existing: PersonalInfo, incoming?: Partial<PersonalInfo>) => {
-            if (!incoming) return existing;
-            const merged = { ...existing };
-            (Object.keys(incoming) as (keyof PersonalInfo)[]).forEach(key => {
-              const incomingVal = incoming[key];
-              const existingVal = existing[key];
-              // Only overwrite if existing is empty
-              if ((!existingVal || (typeof existingVal === 'string' && existingVal.trim().length === 0)) && 
-                  incomingVal && typeof incomingVal === 'string' && incomingVal.trim().length > 0) {
-                merged[key] = incomingVal;
-              }
-            });
-            return merged;
-          };
-
+          const incoming = extras.resumes ?? [];
+          const ids = new Set(incoming.map((r) => r.id));
           return {
-            profile: {
-              personalInfo: mergePersonalInfo(p.personalInfo, data.personalInfo),
-              experience: data.experience ? mergeByFields(p.experience, data.experience, ['company', 'role']) : p.experience,
-              education: data.education ? mergeByFields(p.education, data.education, ['institution', 'degree']) : p.education,
-              projects: data.projects ? mergeByFields(p.projects, data.projects, ['name']) : p.projects,
-              skills: data.skills ? mergeSkills(p.skills, data.skills) : p.skills,
-              miscellaneous: data.miscellaneous ? mergeByFields(p.miscellaneous || [], data.miscellaneous, ['title', 'type']) : (p.miscellaneous || []),
-            }
+            profile,
+            resumes: extras.resumes ? sortResumes([...incoming, ...state.resumes.filter((r) => !ids.has(r.id))]) : state.resumes,
+            preferences: extras.preferences ? { ...state.preferences, ...extras.preferences } : state.preferences,
+            apiKeys: (!keysBlocked && extras.apiKeys) || state.apiKeys,
           };
-        }),
-      
-      createBackup: () => 
+        });
+        return backupId;
+      },
+
+      createBackup: () => {
+        const id = uuidv4();
         set((state) => {
           const newBackup: ProfileBackup = {
-            id: uuidv4(),
+            id,
             timestamp: new Date().toISOString(),
             profile: JSON.parse(JSON.stringify(state.profile))
           };
-          const newBackups = [newBackup, ...(state.backups || [])].slice(0, 5); // Keep max 5
+          const newBackups = [newBackup, ...(state.backups || [])].slice(0, MAX_BACKUPS);
           return { backups: newBackups };
-        }),
+        });
+        return id;
+      },
         
       restoreBackup: (id: string) => 
         set((state) => {
           const backup = (state.backups || []).find(b => b.id === id);
           if (backup) {
-            return { profile: JSON.parse(JSON.stringify(backup.profile)) };
+            return { profile: normalizeProfile(JSON.parse(JSON.stringify(backup.profile))) };
           }
           return state;
         }),
@@ -548,8 +528,9 @@ export const useStore = create<State>()(
           backups: (state.backups || []).filter((b) => b.id !== id),
         })),
         
-      resetStore: () =>
-        set((state) => ({
+      resetStore: () => {
+        setSessionKey(null);
+        set(() => ({
           profile: {
             personalInfo: defaultPersonalInfo,
             experience: [],
@@ -558,23 +539,154 @@ export const useStore = create<State>()(
             skills: [],
             miscellaneous: [],
           },
-          apiKeys: {
-            gemini: '',
-            openai: '',
-            anthropic: '',
-            groq: '',
-          },
-          preferences: {
-            theme: 'light',
-            aiProvider: 'gemini',
-            aiModel: 'gemini-2.5-pro',
-          },
+          apiKeys: emptyApiKeys(),
+          preferences: DEFAULT_PREFERENCES,
           resumes: [],
           backups: [],
-        })),
+          vault: { meta: null, unlocked: false },
+        }));
+        enqueue(() => db.files.clear());
+      },
+
+      hydrate: async () => {
+        const data = await loadAll();
+        hydrating = true;
+        try {
+          set((state) => ({
+            profile: data.profile ? normalizeProfile(data.profile) : state.profile,
+            apiKeys: data.apiKeys,
+            resumes: data.resumes,
+            preferences: data.preferences ? { ...state.preferences, ...data.preferences } : state.preferences,
+            backups: data.backups.map((b) => ({ ...b, profile: normalizeProfile(b.profile) })),
+            vault: { meta: data.vaultMeta ?? null, unlocked: false },
+          }));
+        } finally {
+          hydrating = false;
+        }
+      },
+
+      enableVault: async (passphrase, iterations) => {
+        if (get().vault.meta) return;
+        const { meta, key } = await createVault(passphrase, iterations);
+        setSessionKey(key);
+        // Changing meta re-saves the keys, now sealed.
+        set({ vault: { meta, unlocked: true } });
+      },
+
+      unlockVault: async (passphrase) => {
+        const { meta } = get().vault;
+        if (!meta) return;
+        const key = await deriveVaultKey(passphrase, meta);
+        const apiKeys = await openAll(get().apiKeys, key);
+        setSessionKey(key);
+        silently(() => set({ apiKeys, vault: { meta, unlocked: true } }));
+      },
+
+      lockVault: async () => {
+        const { meta } = get().vault;
+        const key = getSessionKey();
+        if (!meta || !key) return;
+        await whenPersisted();
+        const apiKeys = await mapKeys(get().apiKeys, (k) => (isEncrypted(k) ? Promise.resolve(k) : sealKey(key, k)));
+        setSessionKey(null);
+        silently(() => set({ apiKeys, vault: { meta, unlocked: false } }));
+      },
+
+      changeVaultPassphrase: async (current, next) => {
+        const { meta } = get().vault;
+        if (!meta) return;
+        const oldKey = await deriveVaultKey(current, meta);
+        const apiKeys = await openAll(get().apiKeys, oldKey);
+        const fresh = await createVault(next, meta.iterations);
+        setSessionKey(fresh.key);
+        set({ apiKeys, vault: { meta: fresh.meta, unlocked: true } });
+      },
+
+      disableVault: async (passphrase) => {
+        const { meta } = get().vault;
+        if (!meta) return;
+        const key = await deriveVaultKey(passphrase, meta);
+        const apiKeys = await openAll(get().apiKeys, key);
+        setSessionKey(null);
+        set({ apiKeys, vault: { meta: null, unlocked: false } });
+      },
     }),
-    {
-      name: 'skilldb-storage',
-    }
-  )
 );
+
+const isVaultLocked = () => {
+  const { vault } = useStore.getState();
+  return !!vault.meta && !vault.unlocked;
+};
+
+/** State change that mirrors what Dexie already holds, so nothing is written back. */
+const silently = (fn: () => void) => {
+  hydrating = true;
+  try {
+    fn();
+  } finally {
+    hydrating = false;
+  }
+};
+
+let unlockWaiters: ((ok: boolean) => void)[] = [];
+
+/**
+ * Resolves true once AI calls may use the keys. With the vault locked it opens the
+ * unlock prompt (once per session) and resolves false if the user cancels.
+ */
+export function ensureVaultUnlocked(): Promise<boolean> {
+  if (!isVaultLocked()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    unlockWaiters.push(resolve);
+    useStore.setState({ unlockPromptOpen: true });
+  });
+}
+
+/** Called by the unlock dialog when it closes. */
+export function settleUnlockPrompt(ok: boolean) {
+  const waiters = unlockWaiters;
+  unlockWaiters = [];
+  useStore.setState({ unlockPromptOpen: false });
+  waiters.forEach((resolve) => resolve(ok && !isVaultLocked()));
+}
+
+let hydrating = false;
+let writeQueue: Promise<unknown> = Promise.resolve();
+
+const enqueue = (write: () => Promise<unknown>) => {
+  writeQueue = writeQueue.then(write).catch((err) => console.error('Failed to persist to IndexedDB', err));
+};
+
+/** Resolves once all pending Dexie writes have settled. */
+export const whenPersisted = () => writeQueue.then(() => undefined);
+
+useStore.subscribe((state, prev) => {
+  if (hydrating) return;
+  if (state.profile !== prev.profile) {
+    const profile = state.profile;
+    enqueue(() => saveProfile(profile));
+  }
+  const metaChanged = state.vault.meta !== prev.vault.meta;
+  if (metaChanged) {
+    const meta = state.vault.meta;
+    enqueue(() => saveVaultMeta(meta));
+  }
+  if (state.apiKeys !== prev.apiKeys || metaChanged) {
+    const apiKeys = state.apiKeys;
+    // Capture the session key now so a later lock cannot affect this write.
+    const vault = state.vault.meta ? { key: getSessionKey() } : undefined;
+    enqueue(() => saveApiKeys(apiKeys, vault));
+  }
+  if (state.resumes !== prev.resumes) {
+    const resumes = state.resumes;
+    enqueue(() => saveResumes(resumes));
+  }
+  if (state.preferences !== prev.preferences) {
+    const preferences = state.preferences;
+    enqueue(() => savePreferences(preferences));
+  }
+  if (state.backups !== prev.backups) {
+    const backups = state.backups;
+    enqueue(() => saveBackups(backups));
+  }
+});

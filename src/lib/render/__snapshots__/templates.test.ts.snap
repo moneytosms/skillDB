@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`template compact > matches the SVG snapshot 1`] = `"cd83c616e87d08130ed29da82a2d99f9078d1cf08fb11e135745dcb36946dda7"`;
+
+exports[`template executive > matches the SVG snapshot 1`] = `"d5662fa7a58292657dbf5d7a6abf0d839b5342bb0ecfdfc64c991474e0f5d848"`;
+
+exports[`template modern > matches the SVG snapshot 1`] = `"6669139705cef95b2bb7844b8b2d9bf7902b012c528079e4685e0f136b8adc10"`;
+
+exports[`template primary-box > matches the SVG snapshot 1`] = `"4f7f2da33a25d1706604c2c3d3144b959c94d9069449c642999d71a6a2ac6992"`;
+
+exports[`template red-accent > matches the SVG snapshot 1`] = `"52e82bb8dd85ff0cd90e3cb2def21aaac7db8acf33d2eb4ab0ae27d6bf5b2eb4"`;
+
+exports[`template standard > matches the SVG snapshot 1`] = `"9b46e7eb51b2e8bbd8a3807ed434bb3fe82324a21baa4018bc3cabf5440dfc2f"`;

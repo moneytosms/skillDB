@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # A dummy Gemini key in env must never reach the bundle (#2).
+      - run: npm run build
+        env:
+          GEMINI_API_KEY: AIzaDummyKeyForCiCheck00000000000000000
+      # Real Gemini keys are AIza + 35 chars; the bare prefix in our key-detection table is fine.
+      - name: No Gemini key in dist
+        run: '! grep -rEq "AIza[0-9A-Za-z_-]{35}" dist/'
