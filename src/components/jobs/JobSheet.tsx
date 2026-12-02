@@ -21,7 +21,9 @@ import {
 } from "../../lib/jobs/jobs";
 import { useJobs } from "../../lib/jobs/useJobs";
 import type { Job, JobContact, JobEvent } from "../../lib/jobs/types";
+import { JdAnalysis } from "./JdAnalysis";
 import { JdHighlight } from "./JdHighlight";
+import { JobCoverLetter } from "./JobCoverLetter";
 import { JobForm } from "./JobForm";
 import { JobPrep } from "./JobPrep";
 import { JobResumeLink } from "./JobResumeLink";
@@ -136,7 +138,9 @@ function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
           )}
 
           {job.jd && <JdHighlight job={job} />}
+          {job.jd && <JdAnalysis jd={job.jd} />}
           <JobResumeLink job={job} />
+          <JobCoverLetter job={job} />
           <JobPrep job={job} />
 
           <NotesSection job={job} />
