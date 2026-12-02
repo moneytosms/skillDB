@@ -15,6 +15,10 @@ import { db } from "../../lib/db";
 import { createJob, listEvents } from "../../lib/jobs/jobs";
 import { eventText, JobSheet } from "./JobSheet";
 
+vi.mock("../../lib/coverLetter/render", () => ({
+  coverLetterPdf: vi.fn(async () => new Uint8Array([1, 2, 3])),
+}));
+
 beforeAll(() => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -88,6 +92,27 @@ describe("JobSheet", () => {
       expect(texts).toContain("Recruiter replied");
     });
     expect(await screen.findByText("Recruiter replied")).toBeTruthy();
+  });
+
+  it("shows the JD analysis and a cover letter control when the job has a JD", async () => {
+    const job = await createJob({
+      company: "Acme",
+      role: "Engineer",
+      jd: "Senior engineer. 5+ years of TypeScript experience.",
+    });
+    render(<MemoryRouter><JobSheet jobId={job.id} onClose={() => {}} /></MemoryRouter>);
+    expect(await screen.findByText("Senior")).toBeTruthy();
+    expect(screen.getByText("5+ years asked")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create cover letter" })).toBeTruthy();
+  });
+
+  it("omits the JD analysis when the job has no JD", async () => {
+    const job = await createJob({ company: "Acme", role: "Engineer" });
+    render(<MemoryRouter><JobSheet jobId={job.id} onClose={() => {}} /></MemoryRouter>);
+    expect(await screen.findByText("Acme")).toBeTruthy();
+    expect(screen.queryByText("5+ years asked")).toBeNull();
+    expect(screen.queryByText("Level not stated")).toBeNull();
+    expect(screen.getByRole("button", { name: "Create cover letter" })).toBeTruthy();
   });
 
   it("renders nothing without a job", () => {
