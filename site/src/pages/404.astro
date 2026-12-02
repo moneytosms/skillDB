@@ -1,0 +1,19 @@
+---
+import Landing from "../layouts/Landing.astro";
+import { withBase } from "../lib/source";
+---
+
+<Landing title="Not found, skillDB" description="Page not found.">
+  <div class="nf">
+    <h1>Nothing filed here.</h1>
+    <p>This page is not in the vault.</p>
+    <p><a href={withBase("")}>Back to skillDB</a></p>
+  </div>
+</Landing>
+
+<style is:global>
+  body { margin: 0; background: #0e0e0f; color: #e8e6e1; font: 1.0625rem/1.6 system-ui, sans-serif; }
+  .nf { padding: 18vh 6vw; }
+  .nf h1 { font: 400 clamp(2.6rem, 9vw, 7rem)/1 Georgia, serif; margin: 0 0 24px; }
+  .nf a { color: inherit; text-underline-offset: 5px; }
+</style>
