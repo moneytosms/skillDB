@@ -10,6 +10,7 @@ import Settings from './pages/Settings';
 import InterviewChat from './pages/InterviewChat';
 import Onboarding from './pages/Onboarding';
 import Jobs from './pages/Jobs';
+import OnDeviceEval from './pages/OnDeviceEval';
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/builder" element={<ResumeBuilder />} />
           <Route path="/chat" element={<InterviewChat />} />
           <Route path="/jobs" element={<Jobs />} />
+          {import.meta.env.DEV && <Route path="/ondevice-eval" element={<OnDeviceEval />} />}
           <Route path="/ats" element={<Ats />} />
           <Route path="/history" element={<History />} />
           <Route path="/settings/:section?" element={<Settings />} />

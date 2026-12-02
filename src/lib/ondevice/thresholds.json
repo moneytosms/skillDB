@@ -1,0 +1,4 @@
+{
+  "bonsai-1.7b": { "chat": false, "rewrite": false, "extract": false },
+  "gemini-nano": { "chat": false, "rewrite": false, "extract": false }
+}
