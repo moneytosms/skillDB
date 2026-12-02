@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_PREFERENCES, emptyApiKeys, useStore } from '@/src/store/useStore';
 import { emptyProfile } from '@/src/lib/profile';
+import { db } from '@/src/lib/db';
 import { applyTool, previewTool, undoApply, MISSING_BULLET } from './applyTool';
 
 const profile = () => useStore.getState().profile;
 
-beforeEach(() => {
+beforeEach(async () => {
+  await db.jobs.clear();
+  await db.jobEvents.clear();
   useStore.setState({ apiKeys: emptyApiKeys(), preferences: { ...DEFAULT_PREFERENCES }, profile: emptyProfile(), backups: [] });
   useStore.getState().addExperience({
     company: 'Acme',
@@ -87,6 +90,37 @@ describe('applyTool', () => {
   it('adds a new skill category when none matches', () => {
     applyTool('addSkill', { category: 'Cloud', items: ['AWS'] });
     expect(profile().skills[1]).toMatchObject({ category: 'Cloud', items: ['AWS'] });
+  });
+});
+
+describe('createJob', () => {
+  it('creates the job in Dexie and undo removes it', async () => {
+    const before = structuredClone(profile());
+    const id = await applyTool('createJob', { company: 'Globex', role: 'Staff Engineer', location: 'Remote', jd: 'Build things' });
+    const jobs = await db.jobs.toArray();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ company: 'Globex', role: 'Staff Engineer', location: 'Remote', jd: 'Build things' });
+    expect(profile()).toEqual(before);
+    await undoApply(id);
+    expect(await db.jobs.count()).toBe(0);
+    expect(profile()).toEqual(before);
+  });
+
+  it('throws on a missing company and writes nothing', async () => {
+    expect(() => applyTool('createJob', { company: '', role: 'Engineer' })).toThrow();
+    expect(await db.jobs.count()).toBe(0);
+  });
+
+  it('previews company, role, location and JD length, not a profile diff', () => {
+    const p = previewTool('createJob', { company: 'Globex', role: 'Staff Engineer', location: 'Remote', jd: 'abcd' }, profile());
+    expect(p.title).toBe('New job');
+    expect(p.rows).toEqual([
+      { label: 'Company', after: 'Globex' },
+      { label: 'Role', after: 'Staff Engineer' },
+      { label: 'Location', after: 'Remote' },
+      { label: 'Job description', after: '4 characters' },
+    ]);
+    expect(p.error).toBeUndefined();
   });
 });
 
