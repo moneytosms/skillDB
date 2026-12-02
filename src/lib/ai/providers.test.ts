@@ -32,6 +32,10 @@ describe('registry', () => {
     for (const id of PROVIDER_IDS) expect(getModel(id, 'm', 'k', 'https://x.example/v1')).toBeTruthy();
   });
 
+  it('builds on-device models lazily, with no key or endpoint', () => {
+    expect(getModel('ondevice', 'bonsai-1.7b', '', '')).toMatchObject({ specificationVersion: 'v4', provider: 'ondevice', modelId: 'bonsai-1.7b' });
+  });
+
   it('runs keyless providers once with an empty key', async () => {
     const op = vi.fn().mockResolvedValue('ok');
     expect(await executeWithRotation('ollama', '', op, { keyOptional: true })).toBe('ok');

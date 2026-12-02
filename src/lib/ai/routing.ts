@@ -1,4 +1,5 @@
 import type { ApiKeyItem, ApiKeys, AppPreferences } from '../../store/useStore';
+import { isTaskEnabled, onDeviceModel } from '../ondevice/models';
 import { isEncrypted } from '../vault';
 import { classifyError } from './errors';
 import type { CatalogModel } from './modelsDev';
@@ -39,16 +40,21 @@ export function cheapestStructured(models: CatalogModel[], usable: (p: ProviderI
 
 const dedupe = (refs: ModelRef[]) => refs.filter((r, i) => refs.findIndex((o) => refKey(o) === refKey(r)) === i);
 
+/** An on-device model only routes to a task whose eval passed; cloud refs always pass. */
+const enabledForTask = (ref: ModelRef, task: Task) =>
+  ref.provider !== 'ondevice' || (!!onDeviceModel(ref.model) && isTaskEnabled(ref.model, task));
+
 /** The task's own route if set; otherwise the default model (extract prefers the cheapest structured model first). */
 export function resolveRoute(task: Task, prefs: AppPreferences, apiKeys: ApiKeys, catalog: CatalogModel[]): Route {
   const own = prefs.routes?.[task];
-  if (own?.models.length) return own;
+  const ownModels = own?.models.filter((r) => enabledForTask(r, task)) ?? [];
+  if (ownModels.length) return { ...own, models: ownModels };
   const fallback: ModelRef = { provider: prefs.aiProvider, model: prefs.aiModel };
   if (task === 'extract') {
     const cheap = cheapestStructured(catalog, (p) => isUsable(p, apiKeys, prefs));
-    return { ...own, models: dedupe(cheap ? [cheap, fallback] : [fallback]) };
+    return { ...own, models: dedupe(cheap ? [cheap, fallback] : [fallback]).filter((r) => enabledForTask(r, task)) };
   }
-  return { ...own, models: [fallback] };
+  return { ...own, models: [fallback].filter((r) => enabledForTask(r, task)) };
 }
 
 /** Tries each model of the chain in order; a stop by the user ends the run at once. */

@@ -8,7 +8,7 @@ import { toKeyItems } from '../../lib/db';
 import { classifyError, type AIErrorKind } from '../../lib/ai/errors';
 import { readKeyUsage, type KeyUsage } from '../../lib/ai/usage';
 import { detectProvider, PROVIDER_IDS, PROVIDERS, providerDef, testKey, type ProviderId } from '../../lib/ai/providers';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { SectionHeader, SettingRow } from './SectionHeader';
 import { NimCard, ProviderSetup } from './ProviderSetup';
 
@@ -297,7 +297,7 @@ function PasteKey({ onAdded }: { onAdded: (id: ProviderId) => void }) {
         <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">This key could belong to several providers. Which one?</span>
           <select aria-label="Provider for pasted key" value={choice} onChange={(e) => setChoice(e.target.value as ProviderId)} className="px-2 py-1 text-sm">
-            {PROVIDER_IDS.map((id) => (
+            {PROVIDER_IDS.filter((id) => id !== 'ondevice').map((id) => (
               <option key={id} value={id}>{PROVIDERS[id].name}</option>
             ))}
           </select>
@@ -344,9 +344,16 @@ export default function ProvidersKeys() {
       <>
       <PasteKey onAdded={setOpen} />
       <div className="space-y-2">
-        {PROVIDER_IDS.map((id) => (
+        {PROVIDER_IDS.filter((id) => id !== 'ondevice').map((id) => (
           <ProviderCard key={id} id={id} open={open === id} onToggle={() => setOpen(open === id ? null : id)} usage={usage} />
         ))}
+        <section className="bg-card border border-border rounded-xl shadow-sm px-5 py-4 flex items-center gap-3">
+          <span className="font-medium">{PROVIDERS.ondevice.name}</span>
+          <span className="ml-auto text-xs text-muted-foreground">no key needed</span>
+          <Link to="/settings/on-device" className="text-sm font-medium text-foreground hover:underline">
+            Manage on-device models
+          </Link>
+        </section>
         <section className="bg-card border border-border rounded-xl shadow-sm">
           <button onClick={() => setOpen(open === 'nvidia' ? null : 'nvidia')} aria-expanded={open === 'nvidia'} className="w-full flex items-center gap-3 px-5 py-4 text-left">
             <span className="font-medium">NVIDIA NIM</span>
