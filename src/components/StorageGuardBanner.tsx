@@ -46,7 +46,7 @@ export function StorageGuardBanner() {
     return (
       <aside
         aria-label="Keep your data safe"
-        className="fixed bottom-24 md:bottom-6 right-4 left-4 md:left-auto md:w-96 z-30 bg-popover text-popover-foreground border border-border rounded-xl shadow-lg p-4"
+        className="fixed top-16 md:top-4 right-4 left-4 md:left-auto md:w-96 z-30 bg-popover text-popover-foreground border border-border rounded-xl shadow-lg p-4"
       >
         <h2 className="text-sm font-semibold mb-1">Keep your data safe on Safari</h2>
         <p className="text-sm text-muted-foreground mb-2">
@@ -73,7 +73,7 @@ export function StorageGuardBanner() {
     <>
       <aside
         aria-label="Backup reminder"
-        className="fixed bottom-24 md:bottom-6 right-4 left-4 md:left-auto md:w-96 z-30 bg-popover text-popover-foreground border border-border rounded-xl shadow-lg p-4"
+        className="fixed top-16 md:top-4 right-4 left-4 md:left-auto md:w-96 z-30 bg-popover text-popover-foreground border border-border rounded-xl shadow-lg p-4"
       >
         <h2 className="text-sm font-semibold mb-1">Back up your vault</h2>
         <p className="text-sm text-muted-foreground mb-3">

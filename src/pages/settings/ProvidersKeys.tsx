@@ -12,7 +12,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { SectionHeader, SettingRow } from './SectionHeader';
 import { NimCard, ProviderSetup } from './ProviderSetup';
 
-type TestResult = { ok: true; text: string } | { ok: false; text: string };
+type TestResult = { ok: true; text: string; model?: string } | { ok: false; text: string };
 
 const FAILURE_TEXT: Partial<Record<AIErrorKind, string>> = {
   auth: 'invalid: the provider rejected this key',
@@ -50,24 +50,31 @@ function KeyRow({
   last: boolean;
 }) {
   const controls = useDragControls();
-  const { preferences } = useStore();
+  const { preferences, updatePreferences } = useStore();
   const [visible, setVisible] = useState(false);
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
+  const [using, setUsing] = useState(false);
   const enabled = item.enabled !== false;
   const budget = preferences.monthlyTokenBudget;
   const used = usage ? usage.inputTokens + usage.outputTokens : 0;
 
   const runTest = async () => {
     setTesting(true);
+    setUsing(false);
     try {
-      const { count, ms } = await testKey(id, item.key.trim(), preferences.baseURLs?.[id]);
-      setResult({ ok: true, text: `ok: ${count} models, ${ms} ms` });
+      const { count, ms, models } = await testKey(id, item.key.trim(), preferences.baseURLs?.[id]);
+      setResult({ ok: true, text: `ok: ${count} models, ${ms} ms`, model: models[0] });
     } catch (err) {
       const kind = classifyError(err);
       setResult({ ok: false, text: FAILURE_TEXT[kind] ?? (err instanceof Error ? err.message : 'failed') });
     }
     setTesting(false);
+  };
+
+  const useModel = (model: string) => {
+    updatePreferences({ aiProvider: id, aiModel: model });
+    setUsing(true);
   };
 
   const copy = async () => {
@@ -140,6 +147,17 @@ function KeyRow({
         {result && (
           <span role="status" className={result.ok ? 'text-foreground' : 'text-destructive'}>{result.text}</span>
         )}
+        {result?.ok && result.model &&
+          (using ? (
+            <span>Using {result.model}</span>
+          ) : (
+            <button
+              onClick={() => useModel(result.model!)}
+              className="font-medium text-foreground hover:underline"
+            >
+              Use this model
+            </button>
+          ))}
         <span className={budget && used >= budget ? 'text-destructive' : ''}>
           This month: {usage?.requests ?? 0} calls, {formatTokens(used)} tokens{budget ? ` of ${formatTokens(budget)}` : ''}
         </span>
