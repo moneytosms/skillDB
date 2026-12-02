@@ -9,6 +9,7 @@ import General from './settings/General';
 import Appearance from './settings/Appearance';
 import ProvidersKeys from './settings/ProvidersKeys';
 import Models from './settings/Models';
+import OnDevice from './settings/OnDevice';
 import DataPrivacy from './settings/DataPrivacy';
 import Prompts from './settings/Prompts';
 import JobTracker from './settings/JobTracker';
@@ -23,7 +24,7 @@ export const SETTINGS_SECTIONS: { slug: string; label: string; icon: LucideIcon;
   { slug: 'appearance', label: 'Appearance', icon: Palette, Component: Appearance },
   { slug: 'providers', label: 'Providers & Keys', icon: Key, Component: ProvidersKeys },
   { slug: 'models', label: 'Models', icon: Cpu, Component: Models },
-  { slug: 'on-device', label: 'On-device (Beta)', icon: Database, Component: soon('On-device (Beta)', 'Run a small model fully in your browser, with no key and nothing leaving the device.') },
+  { slug: 'on-device', label: 'On-device (Beta)', icon: Database, Component: OnDevice },
   { slug: 'prompts', label: 'Prompts', icon: MessageSquareText, Component: Prompts },
   { slug: 'resume', label: 'Resume defaults', icon: FileText, Component: soon('Resume defaults', 'Template, font, section order and one-page settings for new resumes.') },
   { slug: 'jobs', label: 'Job tracker', icon: Briefcase, Component: JobTracker },
