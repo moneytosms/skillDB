@@ -1,11 +1,14 @@
 import { useMemo } from 'react';
+import { useStore } from '../../store/useStore';
 import { useAllJobEvents } from '../../lib/jobs/useJobs';
 import { getStages } from '../../lib/jobs/stages';
 import { jobStats } from '../../lib/jobs/stats';
 import type { JobViewProps } from '../../lib/jobs/types';
+import { SkillGap } from './SkillGap';
 
 export function JobStats({ jobs }: JobViewProps) {
   const events = useAllJobEvents();
+  const profile = useStore((s) => s.profile);
   const stages = getStages();
   const stats = useMemo(() => jobStats(jobs, events, stages), [jobs, events]);
 
@@ -85,6 +88,10 @@ export function JobStats({ jobs }: JobViewProps) {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section title="Skill gap" hint="Skills asked for across your saved job descriptions.">
+        <SkillGap jobs={jobs} profile={profile} />
       </Section>
     </div>
   );
