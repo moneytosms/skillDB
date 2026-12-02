@@ -103,7 +103,11 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
   const transport = useMemo<ChatTransport<CoachUIMessage>>(() => {
     const direct = () =>
       new DirectChatTransport({
-        agent: new ToolLoopAgent({ model: taskModel('chat'), instructions: instructionsRef.current, tools: coachTools }),
+        agent: new ToolLoopAgent({
+          model: taskModel('chat'),
+          instructions: instructionsRef.current,
+          tools: coachTools,
+        }),
       }) as unknown as ChatTransport<CoachUIMessage>;
     return {
       sendMessages: (opts) => direct().sendMessages(opts),
@@ -130,14 +134,19 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
       const changes: Parameters<typeof updateThread>[1] = { messages };
       const current = await getThread(thread.id);
       const firstUser = messages.find((m) => m.role === 'user');
-      if ((current?.title ?? thread.title) === 'New chat' && firstUser) {
-        const title = messageText(firstUser).trim().slice(0, 60);
-        if (title) changes.title = title;
+      if ((current?.title ?? thread.title) === 'New chat') {
+        if (preset === DEFEND_PRESET) {
+          const project = settings.projectId ? profile.projects.find((p) => p.id === settings.projectId) : undefined;
+          changes.title = project ? `Defend: ${project.name}` : 'Defend my project';
+        } else if (firstUser) {
+          const title = messageText(firstUser).trim().slice(0, 60);
+          if (title) changes.title = title;
+        }
       }
       await updateThread(thread.id, changes);
       onSaved?.();
     })();
-  }, [status, busy, messages, thread.id, thread.title, onSaved]);
+  }, [status, busy, messages, thread.id, thread.title, onSaved, preset, settings, profile.projects]);
 
   // Persist after a tool decision: the tick renders after addToolOutput has updated the messages.
   const [decisionTick, setDecisionTick] = useState(0);
@@ -279,7 +288,15 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
           </details>
         )}
       </div>
-      {!mockOpen && <CoachSettingsBar settings={settings} onChange={(s) => void changeSettings(s)} projects={profile.projects} defend={preset === DEFEND_PRESET} />}
+      {!mockOpen && (
+        <CoachSettingsBar
+          settings={settings}
+          onChange={(s) => void changeSettings(s)}
+          projects={profile.projects}
+          defend={preset === DEFEND_PRESET}
+          collapsed={messages.length > 0}
+        />
+      )}
       <ExportPromptDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
@@ -295,7 +312,9 @@ export function ChatView({ thread, onSaved, onSelectThread }: ChatViewProps) {
         <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto p-4 md:p-6 bg-background md:border-x border-border space-y-6">
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center min-h-full gap-4 text-center">
-              <p className="text-sm text-muted-foreground">Pick a focus for this chat, or just start typing.</p>
+              <p className="text-sm text-muted-foreground">
+                {preset === DEFEND_PRESET ? 'Choose a project above, then start the defence.' : 'Pick a focus for this chat, or just start typing.'}
+              </p>
               {preset === DEFEND_PRESET && (
                 <button
                   type="button"

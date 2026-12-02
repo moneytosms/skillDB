@@ -1,4 +1,6 @@
+import type { ReactElement } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CoachSettingsBar } from './CoachSettingsBar';
 import { DEFAULT_SETTINGS, type CoachSettings } from '../../lib/chat/coachMode';
@@ -16,9 +18,11 @@ const projects: Project[] = [
 
 afterEach(cleanup);
 
+const renderBar = (ui: ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
+
 describe('CoachSettingsBar', () => {
   it('renders only the intensity control when not defending', () => {
-    render(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={vi.fn()} projects={projects} defend={false} />);
+    renderBar(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={vi.fn()} projects={projects} defend={false} />);
     expect(screen.getByRole('radiogroup', { name: 'Intensity' })).toBeTruthy();
     expect(screen.getAllByRole('radio')).toHaveLength(4);
     expect(screen.queryByRole('radiogroup', { name: 'Question style' })).toBeNull();
@@ -27,15 +31,16 @@ describe('CoachSettingsBar', () => {
   });
 
   it('shows style, focus and project controls when defending', () => {
-    render(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={vi.fn()} projects={projects} defend />);
+    renderBar(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={vi.fn()} projects={projects} defend />);
     expect(screen.getByRole('radiogroup', { name: 'Question style' })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Focus' })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Project' })).toBeTruthy();
+    expect(screen.getByText('Project')).toBeTruthy();
   });
 
   it('calls onChange with the new intensity', () => {
     const onChange = vi.fn();
-    render(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={onChange} projects={projects} defend={false} />);
+    renderBar(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={onChange} projects={projects} defend={false} />);
     const grill = screen.getByRole('radio', { name: 'Grill' });
     expect(grill.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(grill);
@@ -47,7 +52,7 @@ describe('CoachSettingsBar', () => {
 
   it('toggles focus chips with aria-pressed', () => {
     const onChange = vi.fn();
-    const { rerender } = render(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={onChange} projects={projects} defend />);
+    const { rerender } = renderBar(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={onChange} projects={projects} defend />);
     fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
     expect(onChange).toHaveBeenLastCalledWith({
       ...DEFAULT_SETTINGS,
@@ -58,7 +63,11 @@ describe('CoachSettingsBar', () => {
       ...DEFAULT_SETTINGS,
       focus: ['testing', 'scale'],
     };
-    rerender(<CoachSettingsBar settings={withFocus} onChange={onChange} projects={projects} defend />);
+    rerender(
+      <MemoryRouter>
+        <CoachSettingsBar settings={withFocus} onChange={onChange} projects={projects} defend />
+      </MemoryRouter>,
+    );
     expect(screen.getByRole('button', { name: 'Testing' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
     expect(onChange).toHaveBeenLastCalledWith({
@@ -69,7 +78,7 @@ describe('CoachSettingsBar', () => {
 
   it('maps the all-projects option to undefined and a project id otherwise', () => {
     const onChange = vi.fn();
-    render(<CoachSettingsBar settings={{ ...DEFAULT_SETTINGS, projectId: 'p1' }} onChange={onChange} projects={projects} defend />);
+    renderBar(<CoachSettingsBar settings={{ ...DEFAULT_SETTINGS, projectId: 'p1' }} onChange={onChange} projects={projects} defend />);
     const select = screen.getByRole('combobox', {
       name: 'Project',
     }) as HTMLSelectElement;
@@ -88,9 +97,37 @@ describe('CoachSettingsBar', () => {
     });
   });
 
-  it('shows a note instead of the project select when there are no projects', () => {
-    render(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={vi.fn()} projects={[]} defend />);
+  it('shows a note with a vault link instead of the project select when there are no projects', () => {
+    renderBar(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={vi.fn()} projects={[]} defend />);
     expect(screen.queryByRole('combobox', { name: 'Project' })).toBeNull();
-    expect(screen.getByText('Add projects in your vault to defend them.')).toBeTruthy();
+    expect(screen.getByText(/Add projects in/).textContent).toBe('Add projects in your vault to defend them.');
+    expect(screen.getByRole('link', { name: 'your vault' }).getAttribute('href')).toBe('/vault');
+  });
+
+  it('collapses to a summary with an Edit toggle once the thread has messages', () => {
+    const settings: CoachSettings = {
+      intensity: 'grill',
+      style: 'mixed',
+      focus: ['testing'],
+      projectId: 'p1',
+    };
+    renderBar(<CoachSettingsBar settings={settings} onChange={vi.fn()} projects={projects} defend collapsed />);
+    expect(screen.queryByRole('radiogroup', { name: 'Intensity' })).toBeNull();
+    expect(screen.getByText(/Intensity: Grill/)).toBeTruthy();
+    expect(screen.getByText(/Project: Payments API/)).toBeTruthy();
+
+    const edit = screen.getByRole('button', { name: 'Edit' });
+    expect(edit.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(edit);
+    expect(screen.getByRole('radiogroup', { name: 'Intensity' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit' }).getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.queryByRole('radiogroup', { name: 'Intensity' })).toBeNull();
+  });
+
+  it('summarises All projects when no project is selected', () => {
+    renderBar(<CoachSettingsBar settings={DEFAULT_SETTINGS} onChange={vi.fn()} projects={projects} defend collapsed />);
+    expect(screen.getByText(/Project: All projects/)).toBeTruthy();
   });
 });
