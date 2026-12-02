@@ -23,11 +23,14 @@ export function formatSalary(
 /** One card on the board. The focusable card body is the drag handle; the Open button opens the sheet. */
 export function JobCard({
   job,
+  group,
   index,
   stale,
   onOpen,
 }: {
   job: Job;
+  /** Column the card currently sits in (follows the drag, not job.stage). */
+  group: string;
   index: number;
   stale: boolean;
   onOpen: (jobId: string) => void;
@@ -35,7 +38,9 @@ export function JobCard({
   const { ref, handleRef, isDragging } = useSortable({
     id: job.id,
     index,
-    group: job.stage,
+    group,
+    type: "item",
+    accept: "item",
   });
   const place = [
     job.remote ? REMOTE_LABEL[job.remote] : undefined,

@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useDroppable } from "@dnd-kit/react";
-import { isSortable } from "@dnd-kit/react/sortable";
+import { move } from "@dnd-kit/helpers";
 import { useStore } from "../../store/useStore";
 import { getReminderDays, getStages } from "../../lib/jobs/stages";
 import { isStale } from "../../lib/jobs/stale";
@@ -46,8 +46,26 @@ export function KanbanBoard({ jobs, onOpen }: JobViewProps) {
   const terminal = stages.filter((s) => s.terminal).map((s) => s.id);
   const days = getReminderDays();
 
-  const byStage = (stage: StageId): Job[] =>
-    jobs.filter((j) => j.stage === stage).sort((a, b) => a.order - b.order);
+  const byId = useMemo(() => new Map(jobs.map((j) => [j.id, j])), [jobs]);
+  const fromJobs = () =>
+    Object.fromEntries(
+      stages.map((st) => [
+        st.id,
+        jobs
+          .filter((j) => j.stage === st.id)
+          .sort((a, b) => a.order - b.order)
+          .map((j) => j.id),
+      ]),
+    );
+  // Local copy of the columns: dnd-kit moves cards in the DOM during a drag, so React must render the same moves (onDragOver) or the drop throws removeChild.
+  const [items, setItems] = useState<Record<StageId, string[]>>(fromJobs);
+  const dragging = useRef(false);
+  const snapshot = useRef(items);
+  const latest = useRef(items);
+  useEffect(() => {
+    if (!dragging.current) setItems(fromJobs());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobs, stages]);
 
   return (
     <section aria-label="Job board">
@@ -55,29 +73,42 @@ export function KanbanBoard({ jobs, onOpen }: JobViewProps) {
         Space to pick up, arrows to move
       </p>
       <DragDropProvider
+        onDragStart={() => {
+          dragging.current = true;
+          snapshot.current = structuredClone(items);
+          latest.current = items;
+        }}
+        onDragOver={(e) =>
+          setItems((cur) => (latest.current = move(cur, e)))
+        }
         onDragEnd={(e) => {
+          dragging.current = false;
+          if (e.canceled) setItems(snapshot.current);
           const s = e.operation.source;
-          if (!s || !isSortable(s)) return;
-          const target = e.operation.target;
-          const targetStage =
-            target && stages.some((st) => st.id === String(target.id))
-              ? String(target.id)
-              : undefined;
+          if (!s) return;
+          const id = String(s.id);
+          const at = (cols: Record<StageId, string[]>) => {
+            const stage = Object.keys(cols).find((k) => cols[k].includes(id));
+            return { stage: stage ?? "", index: stage ? cols[stage].indexOf(id) : -1 };
+          };
+          const from = at(snapshot.current);
+          const to = at(latest.current);
           const req = resolveDrop({
             canceled: e.canceled,
-            id: String(s.id),
-            initialStage: String(s.initialGroup),
-            initialIndex: s.initialIndex,
-            sourceStage: String(s.group),
-            sourceIndex: s.index,
-            targetStage,
+            id,
+            initialStage: from.stage,
+            initialIndex: from.index,
+            sourceStage: to.stage,
+            sourceIndex: to.index,
           });
           if (req) void moveJob(req.id, req.stage, req.index);
         }}
       >
         <div className="flex gap-4 overflow-x-auto pb-2">
           {stages.map((stage) => {
-            const cards = byStage(stage.id);
+            const cards = (items[stage.id] ?? [])
+              .map((id) => byId.get(id))
+              .filter((j): j is Job => !!j);
             return (
               <Column
                 key={stage.id}
@@ -89,6 +120,7 @@ export function KanbanBoard({ jobs, onOpen }: JobViewProps) {
                   <JobCard
                     key={job.id}
                     job={job}
+                    group={stage.id}
                     index={i}
                     stale={isStale(job, events, days, terminal)}
                     onOpen={onOpen}
@@ -114,7 +146,7 @@ function Column({
   count: number;
   children: React.ReactNode;
 }) {
-  const { ref } = useDroppable({ id: stageId, type: "column" });
+  const { ref } = useDroppable({ id: stageId, type: "column", accept: "item" });
   return (
     <section
       ref={ref}
