@@ -25,6 +25,8 @@ export type Job = {
   notes: string;
   /** GeneratedResume.id of the resume tailored for this job. */
   resumeId?: string;
+  /** CoverLetter.id linked to this job. */
+  coverLetterId?: string;
   atsScore?: number;
   nextAction?: { text: string; due?: string };
   createdAt: string;
